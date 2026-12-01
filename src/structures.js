@@ -13,6 +13,7 @@
 //
 // Inside `plan` the measures are the physics' own: x east, y north (the meadow's z, the other way about), z up.
 import { Builder, frame, len, lerp3, norm, sub } from './physics/builder.ts';
+import { raiseTokyo } from './tokyo.js';
 
 const S2 = Math.SQRT1_2;
 /** Where each stands (x, z). */
@@ -34,6 +35,12 @@ export const LANES = [
 /** Ground trodden bare (x0, z0, x1, z1), and ground sown with flowers. */
 export const YARDS = [[-16, 32.7, -8, 35.3], [-26.4, 20.5, -17.6, 25.4], [20.6, 22.6, 24.4, 24.4]];
 export const GARDENS = [[-7.5, 34.0, -2.6, 36.9]];
+
+// Florence's cut (?cleave): the cottage alone stands in the meadow, so the Cleave has one thing to cut.
+const ONLY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cleave') ? 'cottage' : null;
+const raise = (name) => !ONLY || ONLY === name;
+// (and in it the cottage is a Japanese house, unless ?cottage asks for Blendi's own)
+const TOKYO = Boolean(ONLY) && !new URLSearchParams(location.search).has('cottage');
 
 export function plan(gnd, trees = [], parts = []) {
   const b = new Builder(11), R = b.random, floors = [], G = -0.19;
@@ -130,7 +137,7 @@ export function plan(gnd, trees = [], parts = []) {
   };
 
   // ============================================================================================================ the keep, and its forecourt
-  {
+  if (raise('keep')) {
     const s = site('keep'), N = 26;
     s.foot(-3.3, -3.3, 3.3, 3.3);
     // six metres square and thirteen high: a door to the south, a window in each wall at two heights, and three bands of darker stone
@@ -162,8 +169,10 @@ export function plan(gnd, trees = [], parts = []) {
     for (const [x, y, z] of [[3.4, -4.6, 0], [3.5, -5.5, 0], [3.45, -5.0, 0.75]]) s.box('board', x, y, G + z, x + 0.75, y + 0.75, G + z + 0.75, { role: 'crate', manual: true });
   }
 
+  // ============================================================================================================ Florence's cut: a Japanese house in the cottage's place (tokyo.js)
+  if (TOKYO) { const s = site('cottage'); raiseTokyo({ b, s, G, R }); }
   // ============================================================================================================ the cottage: its yard, shed and garden
-  {
+  else if (raise('cottage')) {
     const s = site('cottage');
     s.foot(-3.9, -2.7, 3.9, 2.7);
     // a low wall of stone all round, that the frame stands on
@@ -224,7 +233,7 @@ export function plan(gnd, trees = [], parts = []) {
   }
 
   // ============================================================================================================ the windmill
-  {
+  if (raise('mill')) {
     const s = site('mill'), H = 0.5;
     s.foot(-2.3, -2.3, 2.3, 2.3);
     // a base of stone five courses high, with a door in it
@@ -264,7 +273,7 @@ export function plan(gnd, trees = [], parts = []) {
   }
 
   // ============================================================================================================ the abbey, what is left of it
-  {
+  if (raise('abbey')) {
     const s = site('abbey');
     s.foot(-9.6, -4.75, 9.95, 4.75, 'paving');
     // The nave: two rows of five columns (a foot, six drums, a head), each row carrying an arcade: from each head the stones step out to either side

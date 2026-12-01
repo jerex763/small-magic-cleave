@@ -7,6 +7,7 @@
 // there is no ruin, and the meadow is as it was.
 //
 // The physics has z up and its own origin at the foot of the tower: `toPhys` and the mesh's base matrix go between.
+import { tokyoLook } from './tokyo.js';
 import * as THREE from 'three';
 import { World } from 'three-avbd';
 import { shadowed } from './air.js';
@@ -20,6 +21,7 @@ const sleep = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 /** What each piece is painted as, and its colour: 0 stone, 1 timber, 2 plaster, 3 tile (8 the same, lying the other way), 4 boards, 5 brick, 6 paving, 7 hay, 9 cloth. */
 function lookOf(p) {
   const r = p.role, m = p.mat;
+  if (r.startsWith('j-')) { const j = tokyoLook(r); if (j) return j; }
   if (m === 'earth') return [r === 'sod' ? 11 : 12, '#80603f'];
   if (r === 'paving') return [6, '#b7ab96'];
   if (r === 'footing') return [0, '#8d877b'];

@@ -9,6 +9,7 @@
 // Nothing here is timed by the page's clock. A sound is asked for at a time on the sound card's own clock, so that
 // what belongs together lands together whatever the frame rate; and the same code can be run with no sound card at
 // all, as fast as it will go, to write down what would have been heard (`offline`, for films of the game).
+import { stubSounds } from './stub-sounds.js';
 import { FALL, HEIGHTS } from './blast.js';
 import { SHUT } from './hole.js';
 import { BOB } from './player.js';
@@ -124,6 +125,7 @@ export function createSound({ offline = 0 } = {}) {
     // (turned round now, not in the middle of a spell)
     // (said once, where an agent or a person looking will see it; not an error)
     if (!names.length) console.info('Sound: playing with no recordings, only what is made in code. MISSING_ASSETS.md in the repo says what the published game adds and how to get it: node tools/sounds.mjs fetch');
+    stubSounds(ctx, buffers);
     for (const name of ['slam', 'deep', 'boom', 'far', 'tail']) turned(name);
     loaded = true;
     bedsBegin();

@@ -158,6 +158,9 @@
       #spells .name.in { animation: named 0.5s ease both; }
       @keyframes named { from { opacity: 0; transform: translateX(-0.8vh); } }
       #hint.off { display: none; }
+      body.clean #note, body.clean #reset-tip, body.clean #aim, body.clean #hint, body.clean #cut-tip, body.clean #grab, body.clean #seek, body.clean #spells, body.clean #credit { display: none !important; }
+      body.cleave-only #spells .spell:not(.on) { display: none; }
+      #credit { position: fixed; left: 12px; bottom: 10px; font: 12px/1.3 system-ui, sans-serif; color: rgba(255,255,255,0.75); text-shadow: 0 1px 2px rgba(0,0,0,0.6); pointer-events: none; z-index: 5; }
       .shot #spells, .shot #aim, .shot #hint { display: none; }
     </style>
   </head>
@@ -193,6 +196,7 @@
     <div id="grab" hidden>Click to play</div>
     <div id="seek" hidden>Looking for a rival</div>
     <div id="cut-tip" hidden>Drag to cut</div>
+    <div id="credit" hidden>Cleave from <b>Small Magic</b> by Blendi (patch.gg/play/blendi/small-magic), v2.2.1, MIT licence · R rebuilds</div>
     <div id="hint">WASD move &middot; Shift dashes, hold to sprint &middot; Space jump &middot; Left button casts, hold for more<br>1 to 9 or the wheel changes spell &middot; V changes the view &middot; P pauses &middot; H hides this</div>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -48,7 +48,14 @@ const dev = q.has('dev');
 if (dev) document.body.classList.add('dev');
 // A duel, unless the sandbox is asked for: no buildings to break, and the duel's own spells in place of the sandbox's.
 // (And unless there is no wizard to fight as: a copy of the repository has none, and is the sandbox. Said further down.)
-let duelling = !q.has('sandbox') && !q.has('nowizard');
+// Florence's cut (?cleave): the sandbox, the cottage alone, the Cleave in hand, stood where the cottage is seen well.
+// ?clean takes every word and mark off the screen, for filming. A tall window (9:16) is framed to the cottage too.
+const florence = q.has('cleave'), clean = q.has('clean');
+if (clean) document.body.classList.add('shot', 'clean');
+if (florence && !clean) { const c = document.getElementById('credit'); if (c) c.hidden = false; }
+// (only the Cleave is in hand: the other medallions are not shown, and the hint does not offer them)
+if (florence && !q.has('allspells')) { document.body.classList.add('cleave-only'); const h = document.getElementById('hint'); if (h) h.innerHTML = 'Click: time stops &middot; hold and drag across the house: draw the cut &middot; let go: it falls<br>R builds it again &middot; WASD move &middot; Space jump &middot; V changes the view &middot; H hides this'; }
+let duelling = !q.has('sandbox') && !q.has('nowizard') && !florence;
 // What is missing from this copy, said where it is seen: one line at the foot of the page.
 const lacking = [];
 const lack = (text) => { lacking.push(text); const note = document.getElementById('note'); if (note) { note.textContent = lacking.join(' · '); note.hidden = false; } };
@@ -107,7 +114,9 @@ const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
 const world = await createWorld({ air, renderer, scene, say, turn });
-const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
+// (a tall window sees as wide as a 16:9 one would at the meadow's own angle, and no wider than a set measure)
+const fovBase = () => { const a = innerWidth / innerHeight; if (!florence || a >= 1) return world.fov; const wide = 2 * Math.atan(Math.tan((world.fov * Math.PI) / 360) * Math.min(16 / 9, 0.82)); return Math.min(100, (360 / Math.PI) * Math.atan(Math.tan(wide / 2) / a)); };
+const camera = new THREE.PerspectiveCamera(fovBase(), innerWidth / innerHeight, 0.12, world.far);
 fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 // ?marks: a burnt patch and a frozen one by the start, to see that the ground takes what magic will write to it
 if (q.has('marks')) { world.mark(-5, 27, 4.5, 0, 1); world.mark(5.5, 26, 4.5, 1, 1); }
@@ -171,8 +180,20 @@ fitting.push(() => time.resize(innerHeight * renderer.getPixelRatio()));
 const cutTip = document.getElementById('cut-tip');
 const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, fx, scene, wizards, heard: (what, o) => sound?.cue(what, o) }) : null;
 const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o) }) : null;
-const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i) }) : null;
+const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), only: florence && !q.has('allspells') ? SPELLS.findIndex((x) => x.key === 'cleave') : null }) : null;
+if (florence && spells) spells.select(SPELLS.findIndex((x) => x.key === 'cleave'));
 spellsBar.select(spells?.selected ?? 0);
+// Where Florence's cut is seen from: off the cottage's front corner, a little above it. Further off in a tall window.
+const COTTAGE = [-10, 30];
+function standForFilm() {
+  if (!florence) return;
+  const tall = innerHeight > innerWidth, [cx, cz] = COTTAGE;
+  const far = Number(q.get('far')) || (tall ? 14.5 : 13), turnTo = (Number(q.get('angle')) || 32) * Math.PI / 180;
+  const x = cx + Math.sin(turnTo) * far, z = cz + Math.cos(turnTo) * far;
+  walker.place(x, z, Math.atan2(cx - x, cz - z));
+  const eyeY = world.ground(x, z) + 1.66, aimY = world.ground(cx, cz) + (tall ? 2.9 : 2.4);
+  walker.pitch = Math.atan2(eyeY - aimY, far);
+}
 fitting.push(() => post.resize());
 lap('staff');
 
@@ -209,6 +230,7 @@ if (resetTip) resetTip.hidden = Boolean(duel) || !spells || capture;
 const wideQ = new THREE.Quaternion(), wideM = new THREE.Matrix4();
 function resetMeadow() {
   if (!spells || duel) return;
+  standForFilm();
   if (resetTip) { resetTip.classList.add('done'); setTimeout(() => resetTip.classList.remove('done'), 450); }
   spells.reset();
   time.forget();
@@ -262,7 +284,7 @@ function tick(dt) {
   // (and the Cleave stops it for its instant)
   const pace = clock.pace * blast.pace * hole.pace * time.pace * (cleave?.pace ?? 1) * (giant?.pace ?? 1), back = time.back;
   // (a singularity opens the eye wider)
-  const fovNow = world.fov + hole.fov + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes)));
+  const fovNow = fovBase() + hole.fov + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes)));
   if (Math.abs(camera.fov - fovNow) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
@@ -375,6 +397,7 @@ const lab = window.lab = {
 };
 void head;
 
+standForFilm();
 say('Letting the light in');
 await turn();
 if (!capture) await post.compile(scene, camera, staff);

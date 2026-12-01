@@ -548,6 +548,9 @@ export async function createWorld({ air, scene, say, turn }) {
   const WARM = { ramp: ['#1f5236', '#3c8a3a', '#84b838', '#cfd844', '#f6ec6a'].map(C), gold: C('#ffd24a') };
   const PINE = { ramp: ['#062a30', '#0d4038', '#1b5c40', '#3c8448', '#86b050'].map(C) };
   const FAR = { ramp: ['#134a3c', '#256e40', '#4f983e', '#93c446', '#d8e060'].map(C), gold: C('#ecd658') };
+  // Florence's cut (?cleave): the trees near at hand are cherries in blossom (far hills stay green)
+  const SAKURA = { ramp: ['#7d3b58', '#c8678e', '#ee9fbd', '#f9c8da', '#fff1f6'].map(C), gold: C('#ffffff') };
+  const TOKYO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cleave') && !new URLSearchParams(location.search).has('cottage');
   const ramp = (pal, t) => { t = Math.min(0.999, Math.max(0, t)) * 4; const i = Math.floor(t); return tmp.copy(pal.ramp[i]).lerp(pal.ramp[i + 1], t - i); };
   /** A bough of leaves: a dark mass, and touches of leaves all over it and loosely round its edge. `mid`: the middle of the whole crown. */
   function clump(c, r, pal, mid, { leaf = 0.2, dens = 150, squash = 0.8, sway = 0.6 } = {}, part = 0) {
@@ -573,6 +576,7 @@ export async function createWorld({ air, scene, say, turn }) {
   }
   /** A round tree: a trunk that forks, boughs out to its crown, and the crown a dome of boughs of leaves. */
   function tree(x, z, { h = 9, spread = 4, pal = GREEN, lean = 0, far = false, bark = '#8f5a3c' } = {}) {
+    if (TOKYO && !far) { pal = SAKURA; bark = '#4e3430'; }
     const y0 = ground(x, z) - 0.25, r0 = 0.1 + h * 0.034;
     begin(x, z, y0, h, spread, far);
     const fork = V(x + lean * 0.4 + (R() - 0.5) * 0.4, y0 + h * 0.42, z + (R() - 0.5) * 0.4), top = V(x + lean, y0 + h * 0.66, z + (R() - 0.5) * 0.5), mid = V(x + lean, y0 + h * 0.66, z);
@@ -646,6 +650,8 @@ export async function createWorld({ air, scene, say, turn }) {
     end();
   }
   tree(-9, 15, { h: 11.5, spread: 5.2, lean: -0.6 });
+  // (two more cherries, either side of the house)
+  if (TOKYO) { tree(-19, 26, { h: 7.5, spread: 4.2, lean: 0.5 }); tree(-1.5, 23.5, { h: 7, spread: 3.8, lean: -0.4 }); }
   tree(12.5, 21, { h: 9, spread: 4.2, pal: WARM });
   tree(-23, -2, { h: 10, spread: 4.6, pal: WARM, lean: 0.5 });
   tree(23, -13, { h: 10.5, spread: 4.8 });
