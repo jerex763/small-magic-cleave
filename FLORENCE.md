@@ -85,8 +85,9 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | `&pinchon=0.16`, `&pinchoff=0.32` | how close thumb and index must be, as a fraction of the palm, to start and to let go of a pinch |
 | `&swipe` | also let a fast swipe of the index draw the cut (off by default) |
 | `&region=0.36` | how much of the camera's view, out from its middle, spans the screen |
-| `&quality=low` | for a laptop that stutters: drawn at 1x, smaller shadows drawn every third frame, one physics step a frame, less dust, the lighter hand model at 20 a second |
-| `&pr=1` | the pixel ratio (default at most 1.25; a retina screen's 2 is nearly three times the pixels) |
+| `&quality=low` | drawn at 1x, 2048 shadows every 3rd frame, one physics step a frame, less dust, lite hand model at 15 a second |
+| `&quality=high` | keep the heavier defaults even on a retina screen |
+| `&pr=1` | the pixel ratio (default is already 1 on a retina screen, otherwise 1.25 at most) |
 | `&shadow=2048`, `&shadowevery=3` | the sun's shadow map size (default 3072) and how often it is drawn again (default every 2nd frame) |
 | `&handfps=20` | how often the hand model looks at the camera (default 30) |
 | `&oldhand` | the hand made of plain shapes (arm.js) instead of the rigged one |
@@ -94,6 +95,12 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 The point is between thumb and index while they pinch, else the index tip. The dashed box in the camera preview
 shows the part of the camera's view that spans the screen. In the preview, a ring on the thumb and index is white
 until a pinch is confirmed, then gold.
+
+## Walking
+
+WASD (or the arrow keys) move, Space jumps, Shift dashes or sprints, V changes the view. They work in every
+gesture, including an open palm (aim) and a pinch (the cut): the Cleave still slows the world, but you do not
+stand still. The mouse looks around; in mouse-only mode the look aims the brush while you cut, and WASD still move.
 
 ## Speed (2 Dec)
 
@@ -112,3 +119,9 @@ The rigged right hand of the WebXR Input Profiles (`public/vendor/xr-hand`, MIT,
 frame from MediaPipe's 21 landmarks (src/hand3d.js): palm turned as hers is turned, each finger and thumb bone laid
 along hers. Toon shaded with a dark outline, one skin tone; long slender fingers with sharp dark nails; a bare
 muscled forearm with two black bands at the wrist (an original design after the traits Florence asked for).
+
+On a retina screen (devicePixelRatio 2 and up, a MacBook), the page now starts close to `&quality=low`: drawn at
+1x, 2048 shadows every third frame, one physics step a frame, the lite hand model on a 256-pixel picture at 15
+frames a second. After a cut, solver iterations drop, small debris stops throwing shadows and is frozen once it
+settles (~1–2 s), and the physics sleeps after about 3.2 s. If frames stay over 20 ms for about a second, quality
+drops the rest of the way to low on its own. `&quality=high` or `&pr=1.25` keeps the heavier look.

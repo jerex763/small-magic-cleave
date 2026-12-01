@@ -67,12 +67,15 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   for (let guard = 0; !s.settle(6) && guard < 1200; guard++) { if (guard % 6 === 0) say?.('Raising the walls'); await sleep(1); }
   // (every weld that has broken, in the order they went: the spell of time makes them again, last first)
   const breaks = s.order;
+  const dustQ = [];
+  const puff = (o) => { if (fx && o) { dustQ.push(o); if (dustQ.length > 80) dustQ.splice(0, dustQ.length - 40); } };
+  const flushDust = () => { let n = 0; while (dustQ.length && n++ < QUALITY.dustPerFrame) fx.spawn(dustQ.shift()); };
   world.onBreak((joint) => {
     const i = s.markBroken(joint);
-    // (a puff of dust where a joint in masonry lets go, now and then)
+    // (a puff of dust where a joint in masonry lets go, now and then — queued, a few a frame, so a cut does not spawn them all at once)
     if (i < 0 || !fx || Math.random() > QUALITY.dust) return;
     const w = s.welds[i], pc = s.pieces[w.a], p = s.position(w.a);
-    if (pc.mat === 'stone' || pc.mat === 'brick' || pc.mat === 'plaster') fx.spawn({ kind: 2, x: p[0], y: p[2], z: -p[1], vx: fx.rnd(0.6), vy: 0.5 + Math.random(), vz: fx.rnd(0.6), life: 1.2 + Math.random(), size: [0.3, 1.3], colour: pc.mat === 'brick' ? [0.72, 0.56, 0.48] : [0.8, 0.76, 0.68], alpha: 0.3, drag: 0.8 });
+    if (pc.mat === 'stone' || pc.mat === 'brick' || pc.mat === 'plaster') puff({ kind: 2, x: p[0], y: p[2], z: -p[1], vx: fx.rnd(0.6), vy: 0.5 + Math.random(), vz: fx.rnd(0.6), life: 1.2 + Math.random(), size: [0.3, 1.3], colour: pc.mat === 'brick' ? [0.72, 0.56, 0.48] : [0.8, 0.76, 0.68], alpha: 0.3, drag: 0.8 });
   });
   world.readbackEvery = 1;
   const splinters = (x, y, z, n) => {
@@ -220,6 +223,20 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   const mesh = dress(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, ids.length + HALVES), ids, HALVES);
   mesh.count = ids.length;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // (Florence's cut: only what still stands throws a shadow. Loose debris in the map was the dearest part of a frame
+  // after a cut on a laptop. Halves and pieces that have come off are skipped in the depth pass.)
+  const shadowOf = new Float32Array(ids.length + HALVES).fill(1);
+  shadowOf.fill(0, ids.length);
+  const shadowAttr = new THREE.InstancedBufferAttribute(shadowOf, 1);
+  mesh.geometry.setAttribute('aShadow', shadowAttr);
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depthMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShadow;\nvarying float vCastShadow;').replace('#include <project_vertex>', '#include <project_vertex>\nvCastShadow = aShadow;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCastShadow;').replace('void main() {', 'void main() {\n\tif (vCastShadow < 0.5) discard;');
+  };
+  mesh.customDepthMaterial = depthMat;
+  const hidden = new Uint8Array(ids.length);
+  let cutAgo = 0, shadowDirty = false;
   const base = new THREE.Matrix4().makeRotationX(-Math.PI / 2), m = new THREE.Matrix4();
   const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), inv = new THREE.Quaternion(), loc = new THREE.Vector3(), dl = new THREE.Vector3();
   // the terraces they stand on do not move: set once
@@ -458,9 +475,16 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       // (while time is gone back over they are drawn where they were, which the spell of time has written here)
       if (!replay) { const body = s.bodies[ids[k]], own = cap[k]; pos.set(own ? own.p : body ? body.position : piece.pos, k * 3); rot.set(own ? own.q : body ? body.rotation : piece.rot, k * 4); }
       if (partOfK[k]) continue;
+      if (hidden[k]) {
+        m.compose(P.set(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]), Q.set(rot[k * 4], rot[k * 4 + 1], rot[k * 4 + 2], rot[k * 4 + 3]), S.set(0.001, 0.001, 0.001)).premultiply(base);
+        mesh.setMatrixAt(k, m);
+        continue;
+      }
       // (most of them stand still: only one that has moved since it was last drawn is drawn again, and only that stretch of them is sent to the card)
       const p3 = k * 3, q4 = k * 4;
       const moved = Math.abs(pos[p3] - seenP[p3]) + Math.abs(pos[p3 + 1] - seenP[p3 + 1]) + Math.abs(pos[p3 + 2] - seenP[p3 + 2]);
+      const rest = s.pieces[ids[k]].pos;
+      if (shadowOf[k] > 0.5 && Math.hypot(pos[p3] - rest[0], pos[p3 + 1] - rest[1], pos[p3 + 2] - rest[2]) > 0.35) { shadowOf[k] = 0; shadowDirty = true; }
       if (moved < 2e-5 && Math.abs(rot[q4] - seenQ[q4]) + Math.abs(rot[q4 + 1] - seenQ[q4 + 1]) + Math.abs(rot[q4 + 2] - seenQ[q4 + 2]) + Math.abs(rot[q4 + 3] - seenQ[q4 + 3]) < 2e-5) continue;
       seenP[p3] = pos[p3]; seenP[p3 + 1] = pos[p3 + 1]; seenP[p3 + 2] = pos[p3 + 2]; seenQ[q4] = rot[q4]; seenQ[q4 + 1] = rot[q4 + 1]; seenQ[q4 + 2] = rot[q4 + 2]; seenQ[q4 + 3] = rot[q4 + 3];
       m.compose(P.set(pos[p3], pos[p3 + 1], pos[p3 + 2]), Q.set(rot[q4], rot[q4 + 1], rot[q4 + 2], rot[q4 + 3]), S.set(piece.size[0], piece.size[1], piece.size[2])).premultiply(base);
@@ -486,6 +510,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       if (!moved) im.clearUpdateRanges?.();
       im.addUpdateRange?.(ids.length * 16, halves.length * 16); im.needsUpdate = true; halvesNew = false;
     }
+    if (shadowDirty) { shadowAttr.needsUpdate = true; shadowDirty = false; }
   }
   draw();
   // (as they stand now, newly raised: kept, so that all of it can be put back)
@@ -583,6 +608,31 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     body.set({ position: at, rotation: [0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)], velocity: vel, angularVelocity: spin });
   };
 
+
+  function settleDebris(dt) {
+    if (cutAgo <= 0 || renewing) return;
+    cutAgo += dt;
+    world.maxSubsteps = QUALITY.cutSubsteps;
+    world.iterations = QUALITY.cutIterations;
+    if (cutAgo < 0.6 || hung.length) return;
+    let n = 0;
+    for (let k = 0; k < ids.length && n < 64; k++) {
+      const body = s.bodies[ids[k]];
+      if (!body || body.fixed || cap[k] || partOfK[k] || hidden[k]) continue;
+      const sz = s.pieces[ids[k]].size, vol = sz[0] * sz[1] * sz[2], big = Math.max(sz[0], sz[1], sz[2]);
+      const rest = s.pieces[ids[k]].pos;
+      const away = Math.hypot(pos[k * 3] - rest[0], pos[k * 3 + 1] - rest[1], pos[k * 3 + 2] - rest[2]);
+      if (away < 0.25) continue;
+      const vel = body.velocity, speed = vel ? Math.hypot(vel[0], vel[1], vel[2]) : 1;
+      const small = vol < 0.02 || big < 0.16, tiny = vol < 0.004 || big < 0.07;
+      if (tiny && cutAgo > 1.0 && speed < 1.5) {
+        hidden[k] = 1; body.setFixed(true); shadowOf[k] = 0; shadowDirty = true; n++;
+      } else if (small && (cutAgo > 2.0 || (speed < 0.35 && cutAgo > 0.7))) {
+        body.setFixed(true); shadowOf[k] = 0; shadowDirty = true; n++;
+      }
+    }
+  }
+
   /** A point (or a direction) of the physics' own, into a block's own frame. */
   const local = (k, v, out) => out.copy(v).applyQuaternion(inv.set(-rot[k * 4], -rot[k * 4 + 1], -rot[k * 4 + 2], rot[k * 4 + 3]));
   const api = {
@@ -605,13 +655,14 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       if (renewing && dt > 0 && s.renew()) renewing = false;
       // (welds made again by the spell of time are unbreakable for a moment, then as strong as they were)
       if (dt > 0 && mendIn > 0 && (mendIn -= dt) <= 0 && s.rearm(350) > 0) mendIn = 1e-6;
+      if (dt > 0) { flushDust(); settleDebris(dt); }
       draw(); grow(dt);
       // (Florence's cut: after a cut a clod, a sod or a loose piece of wall now and then popped a little where it lay,
       // a few times a second, and each pop woke the physics afresh: it never came to rest, and every piece was worked
       // out at every frame for as long as the ruin stood, the stutter after a cut. Now a frame that moves only wakes
       // it when moving frames are more than a sixth of the last second and a half; lone pops are let be.)
       if (dt > 0) { restless[restAt++ % restless.length] = stir > 1.5e-3 ? 1 : 0; }
-      if (dt > 0) { let busy = 0; for (let r = 0; r < restless.length; r++) busy += restless[r]; const moving = stir > 1.5e-3; if (cap.some(Boolean)) wake(); else if (moving && busy > restless.length / 6) { quiet = 0; asleep = false; } else if (!moving && (quiet += dt) > 2.5 && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
+      if (dt > 0) { let busy = 0; for (let r = 0; r < restless.length; r++) busy += restless[r]; const moving = stir > 1.5e-3; if (cap.some(Boolean)) wake(); else if (moving && busy > restless.length / 6) { quiet = 0; asleep = false; } else if (!moving && (quiet += dt) > QUALITY.sleepAfter && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
     },
     /** Whether the physics is resting (nothing has moved for a while), and how far the piece that moved most went last frame. */
     get asleep() { return asleep; },
@@ -702,6 +753,9 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       const clipAttr = mesh.geometry.attributes.aClip; clipAttr.array.fill(0); clipAttr.needsUpdate = true;
       halves.length = 0; mesh.count = ids.length;
       seenP.fill(1e9);
+      hidden.fill(0); shadowOf.fill(1); shadowOf.fill(0, ids.length); shadowAttr.needsUpdate = true; shadowDirty = false;
+      dustQ.length = 0; cutAgo = 0;
+      world.maxSubsteps = QUALITY.substeps; world.iterations = QUALITY.iterations;
       return { mended };
     },
     /** For the spell of time: where every piece is drawn (written to while time is gone back over), what has broken, and each tree as it is. */
@@ -1120,7 +1174,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
         // (what is below is left exactly as it stands. And every piece the cut passed through is shown cut, clean:
         // none is torn out of it. A little dust comes off the cut.)
         for (const k of up) if (cleft(k, down)) pieces++;
-        for (const k of down) if (cleft(k, up)) { pieces++; if (fx && Math.random() < 0.3) { const look = lookOf(s.pieces[ids[k]])[1], c = new THREE.Color(typeof look === 'string' ? look : '#b3a995'); fx.spawn({ kind: 2, x: pos[k * 3], y: pos[k * 3 + 2], z: -pos[k * 3 + 1], vx: fx.rnd(1.5), vy: 0.6 + 1.2 * Math.random(), vz: fx.rnd(1.5), life: 1.4 + Math.random(), size: [0.4, 1.8], colour: [c.r * 0.9 + 0.1, c.g * 0.9 + 0.1, c.b * 0.9 + 0.1], alpha: 0.26 }); } }
+        for (const k of down) if (cleft(k, up)) { pieces++; if (fx && Math.random() < QUALITY.dust) { const look = lookOf(s.pieces[ids[k]])[1], c = new THREE.Color(typeof look === 'string' ? look : '#b3a995'); puff({ kind: 2, x: pos[k * 3], y: pos[k * 3 + 2], z: -pos[k * 3 + 1], vx: fx.rnd(1.5), vy: 0.6 + 1.2 * Math.random(), vz: fx.rnd(1.5), life: 1.4 + Math.random(), size: [0.4, 1.8], colour: [c.r * 0.9 + 0.1, c.g * 0.9 + 0.1, c.b * 0.9 + 0.1], alpha: 0.26 }); } }
       }
       cutAttr.needsUpdate = clipAttr.needsUpdate = true;
       mesh.count = ids.length + halves.length; halvesNew = true;
@@ -1144,6 +1198,9 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
         trees++;
         cutTree(g, c, tipSide, side, SL, E);
       }
+      cutAgo = 1e-3;
+      world.maxSubsteps = QUALITY.cutSubsteps;
+      world.iterations = QUALITY.cutIterations;
       return { welds, pieces, trees };
     },
     fling(c, speed) {

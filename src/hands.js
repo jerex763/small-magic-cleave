@@ -189,7 +189,9 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
       S.status = 'Loading hand tracking';
       if (!window.Hands) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'hands.js'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => no(new Error('Hand tracking files missing (public/vendor/hands)')); document.head.append(s); });
       S.status = 'Asking for the camera';
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } });
+      const hw = QUALITY.handSize, hh = Math.round(QUALITY.handSize * 0.75);
+      const feed = document.createElement('canvas'); feed.width = hw; feed.height = hh; const fctx = feed.getContext('2d', { alpha: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: Math.max(320, hw) }, height: { ideal: Math.max(240, hh) }, facingMode: 'user' } });
       stream.getVideoTracks().forEach((tr) => { tr.onended = () => { S.status = 'Camera disconnected'; }; });
       video.srcObject = stream; await video.play();
       const hands = new window.Hands({ locateFile: (f) => base + f });
@@ -206,7 +208,8 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
         const t = performance.now();
         if (busy || video.readyState < 2 || document.hidden || t - sentAt < 1000 / QUALITY.handFps - 4 || video.currentTime === sentFrame) return;
         busy = true; sentAt = t; sentFrame = video.currentTime; S.frames = (S.frames ?? 0) + 1;
-        hands.send({ image: video }).catch((e) => console.warn('hand tracking frame:', e)).finally(() => { busy = false; });
+        fctx.drawImage(video, 0, 0, hw, hh);
+        hands.send({ image: feed }).catch((e) => console.warn('hand tracking frame:', e)).finally(() => { busy = false; });
       };
       kick();
     } catch (e) {

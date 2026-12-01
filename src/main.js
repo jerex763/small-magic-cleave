@@ -35,7 +35,7 @@ import { loadWizard, rehearse } from './wizard.js';
 import { createDuel, RULES } from './duel.js';
 import { createNet } from './net.js';
 import { createMenu } from './menu.js';
-import { QUALITY } from './quality.js';
+import { QUALITY, onQualityChange, watchFrame } from './quality.js';
 import { createHand3d } from './hand3d.js';
 import { createHands } from './hands.js';
 import { createArm } from './arm.js';
@@ -58,7 +58,7 @@ const florence = q.has('cleave'), clean = q.has('clean');
 if (clean) document.body.classList.add('shot', 'clean');
 if (florence && !clean) { const c = document.getElementById('credit'); if (c) c.hidden = false; }
 // (only the Cleave is in hand: the other medallions are not shown, and the hint does not offer them)
-if (florence && !q.has('allspells')) { document.body.classList.add('cleave-only'); const h = document.getElementById('hint'); if (h) h.innerHTML = 'Click: time stops &middot; hold and drag across the house: draw the cut &middot; let go: it falls<br>R builds it again &middot; WASD move &middot; Space jump &middot; V changes the view &middot; H hides this'; }
+if (florence && !q.has('allspells')) { document.body.classList.add('cleave-only'); const h = document.getElementById('hint'); if (h) h.innerHTML = 'Click: time stops &middot; hold and drag across the house: draw the cut &middot; let go: it falls<br>R builds it again &middot; WASD move (always, even while cutting) &middot; Space jump &middot; V changes the view &middot; H hides this'; }
 let duelling = !q.has('sandbox') && !q.has('nowizard') && !florence;
 // What is missing from this copy, said where it is seen: one line at the foot of the page.
 const lacking = [];
@@ -196,7 +196,7 @@ const hands = handsOn ? createHands({ spells, cleave, reset: () => resetMeadow()
 // (the rigged hand, hand3d.js; &oldhand: the one made of plain shapes, arm.js; &staff: the staff, as without ?hands)
 const arm = handsOn && !q.has('staff') ? (q.has('oldhand') ? createArm({ staff }) : createHand3d({ staff })) : null;
 if (arm) staff.rig.visible = false;
-if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
+if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = (q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move: the cut &middot; a fist held a second: built again') + '<br>WASD move, Space jump, V changes the view (all still work while you aim or cut) &middot; the mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
 spellsBar.select(spells?.selected ?? 0);
 // Where Florence's cut is seen from: off the cottage's front corner, a little above it. Further off in a tall window.
 const COTTAGE = [-10, 30];
@@ -314,13 +314,17 @@ function tick(dt) {
   // (and while its brush is out he stands where he is; the right button, or a pad's left trigger, puts it away)
   hands?.update();
   if (cleave?.locked && inp.strafe) cleave.cancel();
-  if (cleave?.steer(inp.look.x, inp.look.y)) { inp.look.x = 0; inp.look.y = 0; inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
+  // (Florence: an open palm or a click used to freeze WASD, because the Cleave holds the view and had also
+  // cleared movement, and walking was ticked at the Cleave's slowed clock — nearly stopped. Walking, jumping
+  // and looking stay available in every gesture; in mouse mode the look still aims the brush.)
+  if (handsOn) { /* the brush is from the hand; the look turns the view as usual */ }
+  else if (cleave?.steer(inp.look.x, inp.look.y)) { inp.look.x = 0; inp.look.y = 0; }
   if (cutTip) cutTip.hidden = cleave?.phase !== 'aim';
   // (while the giant stands they stand where they are, and turn: he turns with them)
   if (giant?.locked) { inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
   // (the Cleave's stopped and slowed time is his as well: he walks, jumps and falls as slowly as the world goes, and
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
-  walker.update(dt * (cleave?.pace ?? 1), inp);
+  walker.update((florence || handsOn) ? dt : dt * (cleave?.pace ?? 1), inp);
   if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1), inp);
   // (the title's eye: behind your own wizard and to his left, a little above his shoulder, swaying slowly. It looks
   // along the way he faces and a little to the left of it, so that he stands large in the right of the view with
@@ -467,7 +471,7 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); tick((now - last) / 1000); last = now; } : null);
+  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); watchFrame(now - last, capture); tick((now - last) / 1000); last = now; } : null);
 }
 fitView();
 loaded = true;
@@ -764,7 +768,14 @@ if (!capture) {
   // (with a pad plugged in, they are told it can begin the game too)
   addEventListener('gamepadconnected', () => { if (!testing) begin.textContent = 'Click, or press any button, to begin'; });
   // Patch may ask for less to be drawn on a PC that struggles: it lowers the pixel ratio the page sees, so the view is fitted again
-  window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(QUALITY.pixelRatio(capture)); fitView(); });
+  const applyQuality = () => {
+    renderer.setPixelRatio(QUALITY.pixelRatio(capture));
+    fitView();
+    world.setShadow?.(QUALITY.shadow);
+    if (ruin?.world) { ruin.world.maxSubsteps = QUALITY.substeps; ruin.world.iterations = QUALITY.iterations; }
+  };
+  onQualityChange(applyQuality);
+  window.patch?.addEventListener?.('qualitychange', applyQuality);
   // ready: the bar is full, and they are asked to begin
   ready = true;
   bar?.style.setProperty('--p', 1);

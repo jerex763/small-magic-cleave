@@ -834,6 +834,13 @@ export async function createWorld({ air, scene, say, turn }) {
 
   const [sx, sz] = WAY[0];
   Object.assign(world_, {
+    setShadow(size) {
+      const n = Math.max(256, size | 0);
+      if (lamp.shadow.mapSize.x === n) return;
+      lamp.shadow.mapSize.set(n, n);
+      if (lamp.shadow.map) { lamp.shadow.map.dispose(); lamp.shadow.map = null; }
+      lamp.shadow.needsUpdate = true;
+    },
     ground, colliders, home: HOME, edge: EDGE, water: WATER, trees, paint,
     /** The ground as it is walked on: frozen water bears a walker. */
     walk(x, z, y) { let g = ground(x, z); if (caps.length) { const t = capTop(x, z, y); if (t !== null && t > g && (y === undefined || t <= y + 0.75)) g = t; } if (g < WATER && state[(Math.floor((z - MAP.z0) / (MAP.size / STATE)) * STATE + Math.floor((x - MAP.x0) / (MAP.size / STATE))) * 4 + 1] > 110) g = WATER + 0.02; if (!dugAny || dugAt(x, z) > -0.2) for (const f of floors) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > g) g = f.y; return g; },
