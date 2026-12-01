@@ -35,6 +35,8 @@ import { loadWizard, rehearse } from './wizard.js';
 import { createDuel, RULES } from './duel.js';
 import { createNet } from './net.js';
 import { createMenu } from './menu.js';
+import { createHands } from './hands.js';
+import { createArm } from './arm.js';
 import { createMusic } from './music.js';
 import { glyph, kindOf, padNow, KINDS } from './pads.js';
 import { createCleave } from './cleave.js';
@@ -182,6 +184,13 @@ const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, f
 const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o) }) : null;
 const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), only: florence && !q.has('allspells') ? SPELLS.findIndex((x) => x.key === 'cleave') : null }) : null;
 if (florence && spells) spells.select(SPELLS.findIndex((x) => x.key === 'cleave'));
+// ?hands: the Cleave by hand, through the webcam (hands.js); ?hands=sim takes landmarks from lab.hands.frame() instead
+const handsOn = q.has('hands') && Boolean(spells && cleave);
+const hands = handsOn ? createHands({ spells, cleave, reset: () => resetMeadow(), clean, sim: q.get('hands') === 'sim' }) : null;
+// (and the caster's own arm and hand, first person, in place of the staff, posed after the tracked hand: arm.js. ?staff keeps the staff)
+const arm = handsOn && !q.has('staff') ? createArm({ staff }) : null;
+if (arm) staff.rig.visible = false;
+if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
 spellsBar.select(spells?.selected ?? 0);
 // Where Florence's cut is seen from: off the cottage's front corner, a little above it. Further off in a tall window.
 const COTTAGE = [-10, 30];
@@ -297,6 +306,7 @@ function tick(dt) {
   if (resetTip && !resetTip.hidden) resetTip.style.setProperty('--g', inp.resetHold ?? 0);
   // (while the Cleave is drawn the look moves its brush, and the view holds still)
   // (and while its brush is out he stands where he is; the right button, or a pad's left trigger, puts it away)
+  hands?.update();
   if (cleave?.locked && inp.strafe) cleave.cancel();
   if (cleave?.steer(inp.look.x, inp.look.y)) { inp.look.x = 0; inp.look.y = 0; inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
   if (cutTip) cutTip.hidden = cleave?.phase !== 'aim';
@@ -337,6 +347,7 @@ function tick(dt) {
   camera.updateMatrixWorld(true);
   world.update(dt, walker.feet, camera, walker.speed);
   staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);
+  if (arm) arm.update(dt, hands.state, cleave.phase, hands.pointing());
   if (me && !duel) {
     me.body.visible = third || wide > 0.03;
     if (me.body.visible) {
@@ -395,6 +406,7 @@ const lab = window.lab = {
   /** A fixed view for stills: eye and what it looks at. Call with nothing to see through their eyes again. */
   view(eye, target) { free = eye ? { position: new THREE.Vector3(...eye), target: new THREE.Vector3(...target) } : null; },
 };
+lab.hands = hands; lab.arm = arm;
 void head;
 
 standForFilm();
@@ -692,7 +704,8 @@ if (!capture) {
     }
     draw(); told();
   };
-  addEventListener('blur', () => setPaused(true));
+  // (?hands: the camera's question takes the focus, and the hand is what plays: it is not stopped for that)
+  addEventListener('blur', () => { if (!handsOn) setPaused(true); });
   document.addEventListener('visibilitychange', () => { shown = !document.hidden; if (music) music.hidden = document.hidden; if (document.hidden) setPaused(true); else run(); });
   document.addEventListener('pointerlockchange', () => {
     const now = document.pointerLockElement === dom;
@@ -753,6 +766,8 @@ if (!capture) {
   // (a duel: the cover goes, and there is the meadow with the menu over it)
   if (titleOn) { title.classList.add('gone'); setTimeout(() => { title.hidden = true; }, 1400); toTitle('main'); }
   if (testing) start(false);
+  // (?hands: no title to click through; the first click or key still wakes the sound, as a browser asks)
+  if (handsOn && !capture) start(false);
   // (Patch's test holds the walking keys for a few seconds, several times over, and looks for the picture moving each
   // time: so once they have been let go a while, the duel is begun again, and he walks from his own end each time and
   // not into the ring's edge.)

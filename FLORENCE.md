@@ -18,6 +18,10 @@ Open **http://127.0.0.1:5550/?cleave** (Chrome or Edge, hardware acceleration on
 | `?cleave&clean` | The same with every HUD element hidden, for screen recording |
 | `?cleave&cottage` | Blendi's original cottage instead of the Japanese house |
 | `?cleave&allspells` | Lets the number keys / wheel change spell again |
+| `?cleave&hands` | Webcam hand control (below): no title to click, the camera preview top right, a first-person arm and hand in place of the staff |
+| `?cleave&clean&hands` | The same for recording: HUD hidden, but the camera preview stays (C hides it) |
+| `&hands&staff` | Hand control, but keep Blendi's staff instead of the arm |
+| `?cleave&capture&hands=sim` | For tests: no camera; landmarks are fed through `lab.hands.frame()` |
 | `&far=14&angle=32` | Camera distance (m) and angle (degrees) from the house |
 
 A window taller than it is wide (9:16) is framed for portrait: a narrower view, a little further off.
@@ -40,3 +44,23 @@ house and puts the camera back. WASD moves, Space jumps, Shift dashes, V changes
 - `src/main.js`, `src/spells.js`, `index.html`: the `?cleave` / `?clean` modes, camera placement, portrait framing, credit line.
 - `src/stub-sounds.js`, `src/sound.js`: code-made stand-ins for the Cleave's recordings, which this repo does not carry.
 - `tools/florence-shots.mjs`, `tools/florence-hud.mjs`: headless stills (`--gpu` to use the graphics card).
+- `src/hands.js`, `src/arm.js`, `public/vendor/hands` (MediaPipe Hands 0.4, Apache-2.0, from the Fog Mirror), `src/staff.js` (exposes its parts): hand control.
+
+## Hand control (`&hands`)
+
+Tracking is MediaPipe Hands (Apache-2.0, `public/vendor/hands`, served locally, works offline), set up the same way
+as Florence's Fog Mirror, with the same pinch thresholds (0.22 / 0.38), fist test and two-pass smoothing. Allow the
+camera when Chrome asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/arm.js` (the hand in the
+game), `src/cleave.js` (`point()`, which puts the brush at a spot on screen).
+
+| Gesture | What it does |
+| --- | --- |
+| Open palm, fingers spread, held still about 0.3 s | Time stops: the Cleave is drawn, as the first click |
+| Then pinch thumb and index and move | Draws the cut where the pinch goes; open the pinch (about 0.25 s) to strike |
+| Or a fast swipe of the index finger | Draws the cut along the swipe; it strikes when the hand slows down or closes |
+| Fist held about 1 s | Rebuilds the house, as R |
+
+The hand in the game copies the tracked one: each finger bends as yours does, a pinch closes its thumb and index
+together, a fist closes it, and while drawing it leans after the stroke. The light of the spell comes from its index
+fingertip. The mouse works as before. Headless check: `node tools/florence-hands-check.mjs --gpu` (made-up hand)
+and `--fake-camera` (Chrome's fake webcam: camera and model load).

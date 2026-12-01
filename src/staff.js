@@ -269,6 +269,8 @@ export function createStaff({ air, atlas }) {
   const REST = V(0.25, -0.17, -0.6), lag = new THREE.Vector2(), sunV = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
     scene, camera,
+    // (Florence's cut, ?hands: the staff's own parts, so that a hand can be drawn in its place, arm.js)
+    rig, ring, heart: own.uHeart.value,
     /** The spell in the staff: its colour, how strongly it is held, how far gathered (0 to 1), and the kick of one thrown. */
     cast(colour, power, circle, kick, dt, sides = 3) {
       ring.material.uniforms.uSides.value = sides;
