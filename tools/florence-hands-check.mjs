@@ -14,7 +14,7 @@ try {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'warning' && /hand/.test(m.text())) log('page:', m.text().slice(0, 200)); });
   if (fake) {
-    await p.goto('http://127.0.0.1:5550/?cleave&hands&nomusic');
+    await p.goto((process.env.SMC_URL ?? 'http://127.0.0.1:5550/') + '?cleave&hands&nomusic');
     await p.waitForFunction(() => window.lab?.ready, null, { timeout: 300000 });
     await p.waitForFunction(() => lab.hands?.state.status === 'tracking' && lab.hands.state.frames > 20 || /blocked|missing|cannot|Error/i.test(lab.hands?.state.status), null, { timeout: 120000 }).catch(() => {});
     const st = await p.evaluate(() => ({ status: lab.hands.state.status, frames: lab.hands.state.frames, hand: Boolean(lab.hands.state.pts) }));
@@ -23,7 +23,7 @@ try {
     check(!st.hand, 'no hand found in the fake camera\'s test pattern (nothing fires)');
     await p.screenshot({ path: `${OUT}hands-fakecam.jpg`, quality: 85 });
   } else {
-    await p.goto('http://127.0.0.1:5550/?cleave&capture&nopad&nomusic&hands=sim');
+    await p.goto((process.env.SMC_URL ?? 'http://127.0.0.1:5550/') + '?cleave&capture&nopad&nomusic&hands=sim');
     await p.waitForFunction(() => window.lab?.ready, null, { timeout: 300000 });
     await p.evaluate(() => {
       // a right hand, as the screen shows it (the mirror's), palm at (px, py), s high from wrist to the middle finger's root
