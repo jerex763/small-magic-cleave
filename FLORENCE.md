@@ -72,3 +72,38 @@ The hand in the game copies the tracked one: each finger bends as yours does, a 
 together, a fist closes it, and while drawing it leans after the stroke. The light of the spell comes from its index
 fingertip. The mouse works as before. Headless check: `node tools/florence-hands-check.mjs --gpu` (made-up hand)
 and `--fake-camera` (Chrome's fake webcam: camera and model load).
+
+## Tuning in the address (no rebuild)
+
+| Add | What it does |
+| --- | --- |
+| `&yoff=0.3` | moves the hand's point down the screen, in halves of its height (default 0.3; 0 is the old mapping, negative moves it up) |
+| `&gain=1.2` | more reach for the same movement of the hand (default 1) |
+| `&cy=0.5` | the height in the camera's view that is the middle of the screen (0 top, 1 bottom) |
+| `&region=0.36` | how much of the camera's view, out from its middle, spans the screen |
+| `&quality=low` | for a laptop that stutters: drawn at 1x, smaller shadows drawn every third frame, one physics step a frame, less dust, the lighter hand model at 20 a second |
+| `&pr=1` | the pixel ratio (default at most 1.25; a retina screen's 2 is nearly three times the pixels) |
+| `&shadow=2048`, `&shadowevery=3` | the sun's shadow map size (default 3072) and how often it is drawn again (default every 2nd frame) |
+| `&handfps=20` | how often the hand model looks at the camera (default 30) |
+| `&oldhand` | the hand made of plain shapes (arm.js) instead of the rigged one |
+
+The point is between thumb and index while they pinch, else the index tip. The dashed box in the camera preview
+shows the part of the camera's view that spans the screen.
+
+## Speed (2 Dec)
+
+`node tools/florence-perf.mjs --gpu ["&quality=low"]` times frames in real time, a MacBook's screen stood in for
+(1440x900 at 2x), before and after a pinch cut. What changed:
+
+- the view is drawn at 1.25x at most (was 1.5x), the shadow map is 3072 (was 4096) and drawn every 2nd frame;
+- MediaPipe runs at most 30 times a second, and only on new camera frames (it ran on every frame drawn);
+- after a cut the physics now comes to rest: it was kept awake for ever by a stone flung 140 m out past the meadow
+  (now held once it is that far out) and by lone pops of clods and loose pieces (now only a busy stretch of movement
+  wakes it), so every piece was worked out every frame for as long as the ruin stood.
+
+## The hand
+
+The rigged right hand of the WebXR Input Profiles (`public/vendor/xr-hand`, MIT, Amazon), its 25 joints posed each
+frame from MediaPipe's 21 landmarks (src/hand3d.js): palm turned as hers is turned, each finger and thumb bone laid
+along hers. Toon shaded with a dark outline, one skin tone; long slender fingers with sharp dark nails; a bare
+muscled forearm with two black bands at the wrist (an original design after the traits Florence asked for).

@@ -9,6 +9,7 @@
 // The physics has z up and its own origin at the foot of the tower: `toPhys` and the mesh's base matrix go between.
 import { tokyoLook } from './tokyo.js';
 import * as THREE from 'three';
+import { QUALITY } from './quality.js';
 import { World } from 'three-avbd';
 import { shadowed } from './air.js';
 import { conj, qmul, rotate } from './physics/builder.ts';
@@ -56,7 +57,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   for (const f of floors) meadow.pave(f);
   const TILES = 2304, MAX = Math.ceil((built.pieces.length + 64 + TILES) / 256) * 256;
   const world = await World.create({ device, maxBodies: MAX, gravity: [0, 0, -GRAVITY], iterations: ITERATIONS, dt: DT });
-  world.maxSubsteps = 2;
+  world.maxSubsteps = QUALITY.substeps;
   // (room for a collapse's contacts up front: grown in doublings while everything comes down, each is a hitch)
   const solver = world.solver;
   solver.allocateContacts(Math.max(solver.contactCapacity, MAX * 40), Math.max(solver.pairCapacity, MAX * 12), Math.max(solver.manifoldCapacity, MAX * 8));
@@ -69,7 +70,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   world.onBreak((joint) => {
     const i = s.markBroken(joint);
     // (a puff of dust where a joint in masonry lets go, now and then)
-    if (i < 0 || !fx || Math.random() > 0.3) return;
+    if (i < 0 || !fx || Math.random() > QUALITY.dust) return;
     const w = s.welds[i], pc = s.pieces[w.a], p = s.position(w.a);
     if (pc.mat === 'stone' || pc.mat === 'brick' || pc.mat === 'plaster') fx.spawn({ kind: 2, x: p[0], y: p[2], z: -p[1], vx: fx.rnd(0.6), vy: 0.5 + Math.random(), vz: fx.rnd(0.6), life: 1.2 + Math.random(), size: [0.3, 1.3], colour: pc.mat === 'brick' ? [0.72, 0.56, 0.48] : [0.8, 0.76, 0.68], alpha: 0.3, drag: 0.8 });
   });
@@ -394,8 +395,10 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   let holeAt = null, holeFar = Infinity;
   const holding = () => { let n = 0; for (let k = 0; k < cap.length; k++) if (cap[k]) n++; return n; };
   // (asleep: nothing has moved for a while, so the physics is not stepped. `wake()` at anything that could move a piece.)
-  let quiet = 0, asleep = false, stir = 0;
-  const wake = () => { quiet = 0; asleep = false; };
+  let quiet = 0, asleep = false, stir = 0, restAt = 0;
+  const restless = new Uint8Array(90);
+  // (and a wake counts the last moment as busy: what moves after a spell's touch keeps it awake, see `update`)
+  const wake = () => { quiet = 0; asleep = false; restless.fill(1); };
   const EASE = 1.6;
   // ---- only what is touched is live ----
   // Measured with the castle and village built (4,105 pieces): the physics cost 4.5 ms a frame with every piece
@@ -446,6 +449,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
 
   const seenP = new Float32Array(ids.length * 3).fill(1e9), seenQ = new Float32Array(ids.length * 4), hq = new THREE.Quaternion();
   let halvesNew = false;
+  const farX = meadow.home?.[0] ?? 0, farZ = meadow.home?.[1] ?? 0, FAR = (meadow.edge ?? 84) * 1.35;
   function draw() {
     let lo = Infinity, hi = -1;
     stir = 0;
@@ -465,7 +469,9 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       if (moved > stir) stir = moved;
       if (moved > 0.05 && moved < 5 && compOf[k] >= 0 && comps[compOf[k]]?.live) rouse(pos[p3], pos[p3 + 1], pos[p3 + 2], 1.4, big);
       // (what has been thrown off the edge of the ground falls for ever, and the physics would never rest: far enough down, it is held where it is)
-      if (pos[p3 + 2] < -60 && !cap[k]) { const body = s.bodies[ids[k]]; if (body && !body.fixed) body.setFixed(true); }
+      // (Florence's cut: and so is one flung far out past the meadow's edge. A stone the Cleave threw 140 m skidded on
+      // out there at metres a frame, and kept the physics awake, every piece worked out each frame, long after the cut)
+      if ((pos[p3 + 2] < -60 || Math.hypot(pos[p3] - farX, -pos[p3 + 1] - farZ) > FAR) && !cap[k]) { const body = s.bodies[ids[k]]; if (body && !body.fixed) body.setFixed(true); }
     }
     const im = mesh.instanceMatrix, moved = hi >= lo;
     if (moved) { im.clearUpdateRanges?.(); im.addUpdateRange?.(lo * 16, (hi - lo + 1) * 16); im.needsUpdate = true; }
@@ -600,7 +606,12 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       // (welds made again by the spell of time are unbreakable for a moment, then as strong as they were)
       if (dt > 0 && mendIn > 0 && (mendIn -= dt) <= 0 && s.rearm(350) > 0) mendIn = 1e-6;
       draw(); grow(dt);
-      if (dt > 0) { if (stir > 1.5e-3 || cap.some(Boolean)) wake(); else if ((quiet += dt) > 2.5 && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
+      // (Florence's cut: after a cut a clod, a sod or a loose piece of wall now and then popped a little where it lay,
+      // a few times a second, and each pop woke the physics afresh: it never came to rest, and every piece was worked
+      // out at every frame for as long as the ruin stood, the stutter after a cut. Now a frame that moves only wakes
+      // it when moving frames are more than a sixth of the last second and a half; lone pops are let be.)
+      if (dt > 0) { restless[restAt++ % restless.length] = stir > 1.5e-3 ? 1 : 0; }
+      if (dt > 0) { let busy = 0; for (let r = 0; r < restless.length; r++) busy += restless[r]; const moving = stir > 1.5e-3; if (cap.some(Boolean)) wake(); else if (moving && busy > restless.length / 6) { quiet = 0; asleep = false; } else if (!moving && (quiet += dt) > 2.5 && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
     },
     /** Whether the physics is resting (nothing has moved for a while), and how far the piece that moved most went last frame. */
     get asleep() { return asleep; },
@@ -662,6 +673,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     /** For looking into it: everything is let go at once, to stand by its welds alone. */
     rouseAll() { wake(); rouseAll(); },
     get stir() { return stir; },
+    /** (for looking into it) what keeps it from resting */
+    get restless() { return { quiet: +quiet.toFixed(2), held: cap.filter(Boolean).length, hung: hung.length, mendIn, easing, renewing, outgoing: outgoing.length }; },
     /**
      * All of it as it was raised: every piece where it stood and held fast, whatever a spell had hold of let out of
      * it, every weld whole and carrying what it first carried, every tree standing. (Nothing is worked out from how

@@ -35,6 +35,8 @@ import { loadWizard, rehearse } from './wizard.js';
 import { createDuel, RULES } from './duel.js';
 import { createNet } from './net.js';
 import { createMenu } from './menu.js';
+import { QUALITY } from './quality.js';
+import { createHand3d } from './hand3d.js';
 import { createHands } from './hands.js';
 import { createArm } from './arm.js';
 import { createMusic } from './music.js';
@@ -84,7 +86,7 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(QUALITY.pixelRatio(capture));
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 // A browser with its hardware acceleration off draws on the processor: a frame takes seconds, and loading minutes.
@@ -100,6 +102,9 @@ renderer.autoClear = false;
 }
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+// (Florence's cut: drawn every QUALITY.shadowEvery frames, not at every one, see quality.js)
+renderer.shadowMap.autoUpdate = false;
+let shadowTick = 0;
 document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
 const fitting = [];
@@ -188,7 +193,8 @@ if (florence && spells) spells.select(SPELLS.findIndex((x) => x.key === 'cleave'
 const handsOn = q.has('hands') && Boolean(spells && cleave);
 const hands = handsOn ? createHands({ spells, cleave, reset: () => resetMeadow(), clean, sim: q.get('hands') === 'sim' }) : null;
 // (and the caster's own arm and hand, first person, in place of the staff, posed after the tracked hand: arm.js. ?staff keeps the staff)
-const arm = handsOn && !q.has('staff') ? createArm({ staff }) : null;
+// (the rigged hand, hand3d.js; &oldhand: the one made of plain shapes, arm.js; &staff: the staff, as without ?hands)
+const arm = handsOn && !q.has('staff') ? (q.has('oldhand') ? createArm({ staff }) : createHand3d({ staff })) : null;
 if (arm) staff.rig.visible = false;
 if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
 spellsBar.select(spells?.selected ?? 0);
@@ -386,6 +392,7 @@ function tick(dt) {
   if (cleave) post.cleave(cleave.post);
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
+  if (capture || shadowTick++ % QUALITY.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 ? null : staff, SUN);
 }
 
@@ -757,7 +764,7 @@ if (!capture) {
   // (with a pad plugged in, they are told it can begin the game too)
   addEventListener('gamepadconnected', () => { if (!testing) begin.textContent = 'Click, or press any button, to begin'; });
   // Patch may ask for less to be drawn on a PC that struggles: it lowers the pixel ratio the page sees, so the view is fitted again
-  window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); fitView(); });
+  window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(QUALITY.pixelRatio(capture)); fitView(); });
   // ready: the bar is full, and they are asked to begin
   ready = true;
   bar?.style.setProperty('--p', 1);

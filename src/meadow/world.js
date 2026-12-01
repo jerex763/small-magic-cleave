@@ -4,6 +4,7 @@
 //
 // It is small, and what is in it is put there by hand. Only the grass, the flowers and the far woods are scattered.
 import * as THREE from 'three';
+import { QUALITY } from '../quality.js';
 import { GARDENS, LANES, PADS, YARDS } from '../structures.js';
 import { noise, rng } from '../noise.js';
 import { ball, block, knead, put, roll, sstep } from '../shape.js';
@@ -823,7 +824,7 @@ export async function createWorld({ air, scene, say, turn }) {
   lamp.position.copy(SUN).multiplyScalar(160).add(V(HOME[0], 0, HOME[1]));
   lamp.target.position.set(HOME[0], 0, HOME[1]);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(4096, 4096);
+  lamp.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
   Object.assign(lamp.shadow.camera, { left: -84, right: 84, top: 84, bottom: -84, near: 20, far: 340 });
   lamp.shadow.camera.updateProjectionMatrix();
   lamp.shadow.bias = -0.0006;

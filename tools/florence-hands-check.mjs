@@ -37,6 +37,8 @@ try {
       const A = 4 / 3, s = 0.2;
       let now = 1000;
       window.__hand = (pose, px, py, frames = 1) => {
+        // ((px, py) are given as they were mapped before yoff and gain: put where the mapping now puts them there)
+        { const C = lab.hands.cfg; px = 0.5 + ((px - 0.5) / 0.36) * C.region / C.gain; py = C.cy + ((py - 0.5) / 0.36 - C.yoff) * C.region / C.gain; }
         for (let k = 0; k < frames; k++) {
           now += 1000 / 30;
           // ((px, py) is where the index fingertip is: the hand hangs below it)
