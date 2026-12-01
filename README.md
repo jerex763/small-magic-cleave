@@ -1,3 +1,8 @@
+> **This repository is Florence's cut of Small Magic by Blendi** (https://patch.gg/play/blendi/small-magic, source
+> https://git.patch.gg/blendi/small-magic, MIT licence, see `LICENSE`). All the magic, physics and rendering are
+> Blendi's; this cut puts a Japanese house in the meadow, keeps only the Cleave spell and adds webcam hand control.
+> Play it: https://jerex763.github.io/small-magic-cleave/?cleave&hands (hands), https://jerex763.github.io/small-magic-cleave/?cleave (mouse). Details in `FLORENCE.md`.
+> The built site is on the `gh-pages` branch.
 ---
 kind: game
 engine: three.js

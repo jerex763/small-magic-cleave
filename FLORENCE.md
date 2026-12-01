@@ -4,6 +4,14 @@ A small customisation of **Small Magic** by **Blendi** (https://patch.gg/play/bl
 https://git.patch.gg/blendi/small-magic, MIT licence, see `LICENSE`). Built on its version 2.2.1 (commit 5a8fc4b).
 All the magic, physics and rendering are Blendi's; this only changes what stands in the meadow and how it is framed.
 
+## Live (GitHub Pages)
+
+- Hands: https://jerex763.github.io/small-magic-cleave/?cleave&hands
+- Hands, no HUD: https://jerex763.github.io/small-magic-cleave/?cleave&clean&hands
+- Mouse only: https://jerex763.github.io/small-magic-cleave/?cleave  (no HUD: https://jerex763.github.io/small-magic-cleave/?cleave&clean)
+
+The page is plain static files with relative paths, so it works from any subpath. To republish: `npm run build`,
+then put the contents of `dist` plus an empty `.nojekyll` on the `gh-pages` branch.
 ## Run
 
     npm install
