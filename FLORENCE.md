@@ -57,15 +57,16 @@ house and puts the camera back. WASD moves, Space jumps, Shift dashes, V changes
 ## Hand control (`&hands`)
 
 Tracking is MediaPipe Hands (Apache-2.0, `public/vendor/hands`, served locally, works offline), set up the same way
-as Florence's Fog Mirror, with the same pinch thresholds (0.22 / 0.38), fist test and two-pass smoothing. Allow the
-camera when Chrome asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/arm.js` (the hand in the
-game), `src/cleave.js` (`point()`, which puts the brush at a spot on screen).
+as Florence's Fog Mirror, with a stricter pinch (0.16 / 0.32, held 3 frames) and the fist test and two-pass smoothing.
+A fast swipe does not cut unless `&swipe` is in the address (it fired before a pinch). Allow the camera when Chrome
+asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/hand3d.js` (the hand in the game),
+`src/cleave.js` (`point()`, which puts the brush at a spot on screen).
 
 | Gesture | What it does |
 | --- | --- |
 | Open palm, fingers spread, held still about 0.3 s | Time stops: the Cleave is drawn, as the first click |
 | Then pinch thumb and index and move | Draws the cut where the pinch goes; open the pinch (about 0.25 s) to strike |
-| Or a fast swipe of the index finger | Draws the cut along the swipe; it strikes when the hand slows down or closes |
+| Fast swipe (`&swipe` only) | Draws the cut along the swipe; off by default |
 | Fist held about 1 s | Rebuilds the house, as R |
 
 The hand in the game copies the tracked one: each finger bends as yours does, a pinch closes its thumb and index
@@ -78,8 +79,11 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | Add | What it does |
 | --- | --- |
 | `&yoff=0.3` | moves the hand's point down the screen, in halves of its height (default 0.3; 0 is the old mapping, negative moves it up) |
+| `&xoff=0.1` | moves the point right (default 0; negative moves it left). A hand in the middle of the camera is the middle of the screen |
 | `&gain=1.2` | more reach for the same movement of the hand (default 1) |
-| `&cy=0.5` | the height in the camera's view that is the middle of the screen (0 top, 1 bottom) |
+| `&cx=0.5`, `&cy=0.5` | the place in the camera's view that is the middle of the screen (0 left/top, 1 right/bottom) |
+| `&pinchon=0.16`, `&pinchoff=0.32` | how close thumb and index must be, as a fraction of the palm, to start and to let go of a pinch |
+| `&swipe` | also let a fast swipe of the index draw the cut (off by default) |
 | `&region=0.36` | how much of the camera's view, out from its middle, spans the screen |
 | `&quality=low` | for a laptop that stutters: drawn at 1x, smaller shadows drawn every third frame, one physics step a frame, less dust, the lighter hand model at 20 a second |
 | `&pr=1` | the pixel ratio (default at most 1.25; a retina screen's 2 is nearly three times the pixels) |
@@ -88,7 +92,8 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | `&oldhand` | the hand made of plain shapes (arm.js) instead of the rigged one |
 
 The point is between thumb and index while they pinch, else the index tip. The dashed box in the camera preview
-shows the part of the camera's view that spans the screen.
+shows the part of the camera's view that spans the screen. In the preview, a ring on the thumb and index is white
+until a pinch is confirmed, then gold.
 
 ## Speed (2 Dec)
 

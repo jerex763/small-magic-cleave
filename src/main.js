@@ -196,7 +196,7 @@ const hands = handsOn ? createHands({ spells, cleave, reset: () => resetMeadow()
 // (the rigged hand, hand3d.js; &oldhand: the one made of plain shapes, arm.js; &staff: the staff, as without ?hands)
 const arm = handsOn && !q.has('staff') ? (q.has('oldhand') ? createArm({ staff }) : createHand3d({ staff })) : null;
 if (arm) staff.rig.visible = false;
-if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
+if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move: the cut &middot; a fist held a second: built again<br>The mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
 spellsBar.select(spells?.selected ?? 0);
 // Where Florence's cut is seen from: off the cottage's front corner, a little above it. Further off in a tall window.
 const COTTAGE = [-10, 30];

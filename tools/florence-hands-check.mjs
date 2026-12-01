@@ -34,11 +34,13 @@ try {
       };
       POSE.point = POSE.fist.map((v, i) => (i >= 5 && i <= 8 ? POSE.palm[i] : v));
       POSE.pinch = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -1.0] : i === 8 ? [-0.68, -1.12] : i === 7 ? [-0.6, -1.3] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
+      // (thumb and index close, but not under pinchon 0.16: about 0.26 of the palm)
+      POSE.near = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -0.95] : i === 8 ? [-0.68, -1.21] : i === 7 ? [-0.6, -1.35] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
       const A = 4 / 3, s = 0.2;
       let now = 1000;
       window.__hand = (pose, px, py, frames = 1) => {
         // ((px, py) are given as they were mapped before yoff and gain: put where the mapping now puts them there)
-        { const C = lab.hands.cfg; px = 0.5 + ((px - 0.5) / 0.36) * C.region / C.gain; py = C.cy + ((py - 0.5) / 0.36 - C.yoff) * C.region / C.gain; }
+        { const C = lab.hands.cfg; px = (C.cx ?? 0.5) + ((px - 0.5) / 0.36 - (C.xoff ?? 0)) * C.region / C.gain; py = C.cy + ((py - 0.5) / 0.36 - C.yoff) * C.region / C.gain; }
         for (let k = 0; k < frames; k++) {
           now += 1000 / 30;
           // ((px, py) is where the index fingertip is: the hand hangs below it)
@@ -71,42 +73,53 @@ try {
     await M('point', [0.5, 0.6], [0.28, 0.48], 12);
     check(r.phase === 'aim', 'still aiming while the hand moves slowly');
     await shot('1-aim');
-    // 2. a fast swipe across: drawn, and let go as it slows
-    await M('point', [0.28, 0.48], [0.5, 0.55], 4);
-    const mid = await p.evaluate(() => ({ phase: lab.spells.cleave.phase, mode: lab.hands.state.mode }));
-    await shot('2-swipe');
-    await M('point', [0.5, 0.55], [0.74, 0.63], 4);
-    r = await H('point', 0.74, 0.63, 8);
-    check(mid.phase === 'draw' && mid.mode === 'draw', `fast swipe starts drawing (${JSON.stringify(mid)})`);
-    check(r.phase === 'strike' || r.phase === 'idle' && r.cuts === 1, `swipe slowed: cut made (${JSON.stringify(r)})`);
-    await p.evaluate(() => lab.step(1 / 60, 150));
+    // 2. an open hand moved fast must not cut (the old swipe path is off unless &swipe)
+    const before = await p.evaluate(() => ({ cuts: lab.hands.state.cuts, phase: lab.spells.cleave.phase, mode: lab.hands.state.mode }));
+    await M('point', [0.28, 0.48], [0.74, 0.63], 6);
+    await M('palm', [0.2, 0.45], [0.8, 0.55], 6);
+    r = await H('palm', 0.5, 0.55, 4);
+    check(r.cuts === before.cuts && r.phase === 'aim' && r.mode === 'aim', `open hand moving fast does not cut (${JSON.stringify(r)})`);
+    // 3. thumb and index close, but not a pinch: must not cut
+    r = await H('near', 0.4, 0.5, 12);
+    await M('near', [0.4, 0.5], [0.65, 0.58], 10);
+    r = await H('near', 0.65, 0.58, 6);
+    const ratio = await p.evaluate(() => lab.hands.state.ratio);
+    check(r.cuts === before.cuts && r.mode !== 'draw' && r.phase === 'aim', `near-pinch not closed does not cut (ratio ${Number(ratio).toFixed(3)}, ${JSON.stringify(r)})`);
+    await shot('2-near-pinch');
+    // 4. a confirmed pinch: drawn, and let go
+    await M('palm', [0.65, 0.58], [0.32, 0.45], 8);
+    r = await H('pinch', 0.32, 0.45, 8);
+    await shot('5a-pinch');
+    check(r.mode === 'draw' && r.cuts === before.cuts, `pinch starts drawing (${JSON.stringify(r)})`);
+    await M('pinch', [0.32, 0.45], [0.72, 0.62], 24);
+    await shot('5-pinch-draw');
+    r = await H('palm', 0.72, 0.62, 12);
+    check(r.cuts === before.cuts + 1 && r.phase !== 'aim' && r.phase !== 'draw', `pinch let go: cut (${JSON.stringify(r)})`);
+    await p.evaluate(() => lab.step(1 / 60, 120));
     let after = await p.evaluate(() => ({ broken: lab.ruin.broken, fallen: lab.ruin.fallen, stats: lab.spells.cleave.stats }));
-    log('swipe cut', JSON.stringify(after));
-    check(after.broken > 50, 'the swipe cut the house');
-    await shot('3-cut');
-    // 3. a fist held a second: built again
+    log('pinch cut', JSON.stringify(after));
+    check(after.broken > 50, `the pinch cut the house (broken ${after.broken})`);
+    await shot('6-pinch-cut');
+    // 5. a fist held a second: built again
     await p.evaluate(() => lab.step(1 / 60, 100));
     r = await H('fist', 0.5, 0.6, 36);
     await p.evaluate(() => lab.step(1 / 60, 20));
     after = await p.evaluate(() => ({ broken: lab.ruin.broken }));
     check(r.resets === 1, `fist held ~1.2 s: rebuilt (${JSON.stringify(r)}, broken now ${after.broken})`);
     await shot('4-rebuilt');
-    // 4. the Fog Mirror's pinch: palm, then pinch and move, then let go
+    // 6. &swipe (here flipped on in place): a fast swipe still cuts when asked for
+    await p.evaluate(() => { lab.hands.cfg.swipe = true; });
     await H(null, 0, 0, 30);
     r = await H('palm', 0.5, 0.6, 14); await H('palm', 0.5, 0.6, 6);
-    check(r.phase === 'aim', 'palm again: aim');
-    await M('palm', [0.5, 0.6], [0.32, 0.45], 10);
-    r = await H('pinch', 0.32, 0.45, 4);
-    await shot('5a-pinch');
-    check(r.mode === 'draw', `pinch starts drawing (${JSON.stringify(r)})`);
-    await M('pinch', [0.32, 0.45], [0.72, 0.62], 24);
-    await shot('5-pinch-draw');
-    r = await H('palm', 0.72, 0.62, 12);
-    check(r.cuts === 2 && r.phase !== 'aim' && r.phase !== 'draw', `pinch let go: cut (${JSON.stringify(r)})`);
-    await p.evaluate(() => lab.step(1 / 60, 120));
-    after = await p.evaluate(() => ({ broken: lab.ruin.broken }));
-    check(after.broken > 50, `the pinch cut the house (broken ${after.broken})`);
-    await shot('6-pinch-cut');
+    await M('point', [0.5, 0.6], [0.28, 0.48], 12);
+    await M('point', [0.28, 0.48], [0.5, 0.55], 4);
+    const mid = await p.evaluate(() => ({ phase: lab.spells.cleave.phase, mode: lab.hands.state.mode }));
+    await shot('2-swipe');
+    await M('point', [0.5, 0.55], [0.74, 0.63], 4);
+    r = await H('point', 0.74, 0.63, 8);
+    check(mid.phase === 'draw' && mid.mode === 'draw', `with &swipe, a fast swipe starts drawing (${JSON.stringify(mid)})`);
+    check((r.phase === 'strike' || r.phase === 'idle') && r.cuts === 2, `swipe slowed: cut made (${JSON.stringify(r)})`);
+    await p.evaluate(() => lab.step(1 / 60, 80));
     log('log:', JSON.stringify(await p.evaluate(() => lab.hands.state.log)));
   }
   check(errors.length === 0, `no page errors ${errors.join(' | ')}`);

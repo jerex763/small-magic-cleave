@@ -18,7 +18,7 @@ try {
     POSE.point = POSE.fist.map((v, i) => (i >= 5 && i <= 8 ? POSE.palm[i] : v));
     POSE.pinch = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -1.0] : i === 8 ? [-0.68, -1.12] : i === 7 ? [-0.6, -1.3] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
     const A = 4 / 3, s = 0.2, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const feed = (pose, px, py) => { const C = lab.hands.cfg; px = 0.5 + ((px - 0.5) / 0.36) * C.region / C.gain; py = C.cy + ((py - 0.5) / 0.36 - C.yoff) * C.region / C.gain; const T = POSE[pose][8]; lab.hands.frame(POSE[pose].map(([x, y]) => ({ x: 1 - (px + ((x - T[0]) * s) / A), y: py + (y - T[1]) * s, z: 0 })), performance.now(), A); };
+    const feed = (pose, px, py) => { const C = lab.hands.cfg; px = C.cx + ((px - 0.5) / 0.36 - (C.xoff ?? 0)) * C.region / C.gain; py = C.cy + ((py - 0.5) / 0.36 - C.yoff) * C.region / C.gain; const T = POSE[pose][8]; lab.hands.frame(POSE[pose].map(([x, y]) => ({ x: 1 - (px + ((x - T[0]) * s) / A), y: py + (y - T[1]) * s, z: 0 })), performance.now(), A); };
     // (the hand fed at 30 a second, as the camera; `to` moves it over `ms`)
     let stirs = [], sleeps = 0;
     const hold = async (pose, x, y, ms) => { const end = performance.now() + ms; while (performance.now() < end) { feed(pose, x, y); stirs.push(lab.ruin.stir); if (lab.ruin.asleep) sleeps++; await wait(33); } };
