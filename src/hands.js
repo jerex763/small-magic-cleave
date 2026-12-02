@@ -71,6 +71,11 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
   box.innerHTML = '<canvas width="320" height="240"></canvas><div class="said"></div>';
   document.body.append(box);
   const cv = box.querySelector('canvas'), cx = cv.getContext('2d'), said = box.querySelector('.said');
+  if (QUALITY.rec) {
+    const w = QUALITY.previewWide, h = Math.round(w * 0.75);
+    box.style.width = w + 'px';
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  }
   // (Florence: the camera is to be seen the whole time the hands are playing, ?clean too; C hides it, and shows it again)
   let shown = true;
   box.hidden = !shown;

@@ -169,5 +169,30 @@ async function withPage(url, fn) {
   check(said.length === 0, 'no page errors (&turn)', [...new Set(said)].slice(0, 3).join(' ; '));
 }
 
+// ---- 3. &rec and ?cleave&clean&hands recording defaults ----
+{
+  const { res, said } = await withPage(base + '?cleave&capture&nopad&nomusic&hands=sim&rec', `
+    const Q = lab.quality;
+    return { rec: Q.rec, fps: Q.fps, shadows: Q.shadows, shadow: Q.shadow, sleep: Q.sleepAfter, handFps: Q.handFps, handModel: Q.handModel, handSize: Q.handSize, preview: Q.previewWide, bodyRec: document.body.classList.contains('rec') };
+  `);
+  check(res.rec && res.fps === 30 && res.shadows === 'off' && res.shadow === 0, '&rec: 30 fps and shadows off', JSON.stringify(res));
+  check(res.sleep <= 1.6 && res.handModel === 0 && res.handSize <= 192 && res.preview <= 200 && res.bodyRec, '&rec: earlier sleep, lite hands, smaller preview', JSON.stringify(res));
+  check(said.length === 0, 'no page errors (&rec)', [...new Set(said)].slice(0, 3).join(' ; '));
+}
+{
+  const { res, said } = await withPage(base + '?cleave&clean&capture&nopad&nomusic&hands=sim', `
+    return { rec: lab.quality.rec, fps: lab.quality.fps, shadows: lab.quality.shadows };
+  `);
+  check(res.rec && res.fps === 30 && res.shadows === 'off', '?cleave&clean&hands turns recording mode on by default', JSON.stringify(res));
+  check(said.length === 0, 'no page errors (clean+hands auto rec)', [...new Set(said)].slice(0, 3).join(' ; '));
+}
+{
+  const { res, said } = await withPage(base + '?cleave&clean&capture&nopad&nomusic&hands=sim&rec=0', `
+    return { rec: lab.quality.rec, fps: lab.quality.fps };
+  `);
+  check(!res.rec && res.fps === 0, '&rec=0 turns recording mode off', JSON.stringify(res));
+  check(said.length === 0, 'no page errors (&rec=0)', [...new Set(said)].slice(0, 3).join(' ; '));
+}
+
 if (bad) { console.log(`${bad} FAILED`); process.exit(1); }
 console.log('ALL PASSED');

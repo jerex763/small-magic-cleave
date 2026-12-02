@@ -100,11 +100,12 @@ renderer.autoClear = false;
     await new Promise(() => {});
   }
 }
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = QUALITY.shadows !== 'off';
 renderer.shadowMap.type = THREE.PCFShadowMap;
-// (Florence's cut: drawn every QUALITY.shadowEvery frames, not at every one, see quality.js)
+// (Florence's cut: drawn every QUALITY.shadowEvery frames, not at every one; &rec: once or off, see quality.js)
 renderer.shadowMap.autoUpdate = false;
-let shadowTick = 0;
+let shadowTick = 0, shadowOnce = false;
+if (QUALITY.rec) document.body.classList.add('rec');
 document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
 const fitting = [];
@@ -427,14 +428,17 @@ function tick(dt) {
   if (cleave) post.cleave(cleave.post);
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
-  if (capture || shadowTick++ % QUALITY.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+  if (QUALITY.shadows === 'off') renderer.shadowMap.enabled = false;
+  else if (QUALITY.shadows === 'static') {
+    if (!shadowOnce) { renderer.shadowMap.enabled = true; renderer.shadowMap.needsUpdate = true; shadowOnce = true; }
+  } else if (capture || shadowTick++ % Math.max(1, QUALITY.shadowEvery) === 0) { renderer.shadowMap.enabled = true; renderer.shadowMap.needsUpdate = true; }
   post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 ? null : staff, SUN);
 }
 
 // (the measuring tools were written for a figure seen from behind: these are the same handles on one seen from within)
 const head = new THREE.Vector3();
 const lab = window.lab = {
-  giant, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
+  giant, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, quality: QUALITY, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
   player: walker,
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },
   doll: { man: { bones: { Head: { getWorldPosition: (v) => v.copy(walker.feet).setY(walker.feet.y + 1.66) } } } },
@@ -502,7 +506,12 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); watchFrame(now - last, capture); tick((now - last) / 1000); last = now; } : null);
+  renderer.setAnimationLoop(going ? () => {
+    if (innerWidth !== fitW || innerHeight !== fitH) fitView();
+    const now = performance.now();
+    if (QUALITY.fps && now - last < 1000 / QUALITY.fps - 0.5) return;
+    watchFrame(now - last, capture); tick((now - last) / 1000); last = now;
+  } : null);
 }
 fitView();
 loaded = true;
@@ -802,7 +811,9 @@ if (!capture) {
   const applyQuality = () => {
     renderer.setPixelRatio(QUALITY.pixelRatio(capture));
     fitView();
+    renderer.shadowMap.enabled = QUALITY.shadows !== 'off';
     world.setShadow?.(QUALITY.shadow);
+    shadowOnce = false;
     if (ruin?.world) { ruin.world.maxSubsteps = QUALITY.substeps; ruin.world.iterations = QUALITY.iterations; }
   };
   onQualityChange(applyQuality);

@@ -624,10 +624,10 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       const away = Math.hypot(pos[k * 3] - rest[0], pos[k * 3 + 1] - rest[1], pos[k * 3 + 2] - rest[2]);
       if (away < 0.25) continue;
       const vel = body.velocity, speed = vel ? Math.hypot(vel[0], vel[1], vel[2]) : 1;
-      const small = vol < 0.02 || big < 0.16, tiny = vol < 0.004 || big < 0.07;
-      if (tiny && cutAgo > 1.0 && speed < 1.5) {
+      const small = vol < QUALITY.debrisSmallVol || big < QUALITY.debrisSmallBig, tiny = vol < QUALITY.debrisTinyVol || big < QUALITY.debrisTinyBig;
+      if (tiny && cutAgo > QUALITY.debrisHideAfter && speed < 1.5) {
         hidden[k] = 1; body.setFixed(true); shadowOf[k] = 0; shadowDirty = true; n++;
-      } else if (small && (cutAgo > 2.0 || (speed < 0.35 && cutAgo > 0.7))) {
+      } else if (small && (cutAgo > QUALITY.debrisFreezeAfter || (speed < 0.35 && cutAgo > QUALITY.debrisHideAfter * 0.7))) {
         body.setFixed(true); shadowOf[k] = 0; shadowDirty = true; n++;
       }
     }

@@ -8,6 +8,7 @@ All the magic, physics and rendering are Blendi's; this only changes what stands
 
 - Hands: https://jerex763.github.io/small-magic-cleave/?cleave&hands
 - Hands, no HUD: https://jerex763.github.io/small-magic-cleave/?cleave&clean&hands
+- Recording (30 fps, no shadows, lighter physics; use this on a MacBook while screen-recording): https://jerex763.github.io/small-magic-cleave/?cleave&clean&hands&rec
 - Mouse only: https://jerex763.github.io/small-magic-cleave/?cleave  (no HUD: https://jerex763.github.io/small-magic-cleave/?cleave&clean)
 
 The page is plain static files with relative paths, so it works from any subpath. To republish: `npm run build`,
@@ -89,9 +90,10 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | `&debug` | shows the live pinch ratio in the camera preview |
 | `&swipe` | also let a fast swipe of the index draw the cut (off by default) |
 | `&region=0.45` | how much of the camera's view, out from its middle, spans the screen (default fills most of the camera; was 0.36) |
+| `&rec` | recording-friendly: caps the game at 30 fps, pixel ratio 0.75 on a retina screen (1 otherwise), shadows off, earlier debris sleep, lite hands at 15 fps / 192 px, smaller camera preview. Also on by default for `?cleave&clean&hands`. `&rec=0` turns it off. `&pr=` and `&shadow=` still override |
 | `&quality=low` | drawn at 1x, 2048 shadows every 3rd frame, one physics step a frame, less dust, lite hand model at 15 a second |
 | `&quality=high` | keep the heavier defaults even on a retina screen |
-| `&pr=1` | the pixel ratio (default is already 1 on a retina screen, otherwise 1.25 at most) |
+| `&pr=1` | the pixel ratio (default is already 1 on a retina screen, otherwise 1.25 at most; 0.75 in `&rec`) |
 | `&shadow=2048`, `&shadowevery=3` | the sun's shadow map size (default 3072) and how often it is drawn again (default every 2nd frame) |
 | `&handfps=20` | how often the hand model looks at the camera (default 30) |
 | `&oldhand` | the hand made of plain shapes (arm.js) instead of the rigged one |

@@ -864,8 +864,8 @@ export async function createWorld({ air, scene, say, turn, florence = false }) {
   const lamp = new THREE.DirectionalLight('#ffffff', Math.PI);
   lamp.position.copy(SUN).multiplyScalar(160).add(V(HOME[0], 0, HOME[1]));
   lamp.target.position.set(HOME[0], 0, HOME[1]);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
+  lamp.castShadow = QUALITY.shadow > 0;
+  lamp.shadow.mapSize.set(Math.max(256, QUALITY.shadow || 256), Math.max(256, QUALITY.shadow || 256));
   Object.assign(lamp.shadow.camera, { left: -84, right: 84, top: 84, bottom: -84, near: 20, far: 340 });
   lamp.shadow.camera.updateProjectionMatrix();
   lamp.shadow.bias = -0.0006;
@@ -876,6 +876,11 @@ export async function createWorld({ air, scene, say, turn, florence = false }) {
   const [sx, sz] = WAY[0];
   Object.assign(world_, {
     setShadow(size) {
+      lamp.castShadow = size > 0;
+      if (size <= 0) {
+        if (lamp.shadow.map) { lamp.shadow.map.dispose(); lamp.shadow.map = null; }
+        return;
+      }
       const n = Math.max(256, size | 0);
       if (lamp.shadow.mapSize.x === n) return;
       lamp.shadow.mapSize.set(n, n);
