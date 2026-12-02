@@ -59,7 +59,7 @@ leave you inside the house, you are stepped out. WASD moves, Space jumps, Shift 
 ## Hand control (`&hands`)
 
 Tracking is MediaPipe Hands (Apache-2.0, `public/vendor/hands`, served locally, works offline), set up the same way
-as Florence's Fog Mirror, with a stricter pinch (0.16 / 0.32, held 3 frames) and the fist test and two-pass smoothing.
+as Florence's Fog Mirror, with a pinch of 0.22 / 0.38 (held 3 frames, one missed frame is tolerated), using a palm width that stays stable when the hand tilts and the fist test and two-pass smoothing.
 A fast swipe does not cut unless `&swipe` is in the address (it fired before a pinch). Allow the camera when Chrome
 asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/hand3d.js` (the hand in the game),
 `src/cleave.js` (`point()`, which puts the brush at a spot on screen).
@@ -67,10 +67,10 @@ asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/hand3d.
 | Gesture | What it does |
 | --- | --- |
 | Open palm, fingers spread, held still about 0.3 s | Time stops: the Cleave is drawn, as the first click |
-| Then pinch thumb and index and move | Draws the cut where the pinch goes; open the pinch (about 0.25 s) to strike |
+| Then pinch thumb and index and move, or pinch without a palm-aim first | Draws the cut where the pinch goes; open the pinch (about 0.25 s) to strike |
 | Fast swipe (`&swipe` only) | Draws the cut along the swipe; off by default |
 | Fist held about 1 s | Rebuilds the house, as R (you stay where you are) |
-| Open hand at the left or right edge of the camera box | Turns the view that way; faster the nearer the rim. A little of the same at the top and bottom. Does not turn while you pinch or aim. `&turnzone=0.2&turnspeed=1.1` |
+| Open hand at the left or right edge of the camera box | Turns the view that way; faster the nearer the rim. A little of the same at the top and bottom. Does not turn while you pinch or draw. Aim still works in the bands. `&turnzone=0` switches it off. |
 
 The hand in the game copies the tracked one: each finger bends as yours does, a pinch closes its thumb and index
 together, a fist closes it, and while drawing it leans after the stroke. The light of the spell comes from its index
@@ -83,13 +83,14 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | --- | --- |
 | `&yoff=0.3` | moves the hand's point down the screen, in halves of its height (default 0.3; 0 is the old mapping, negative moves it up) |
 | `&xoff=0.1` | moves the point right (default 0; negative moves it left). A hand in the middle of the camera is the middle of the screen |
-| `&turnzone=0.2` | how much of the camera box, on each side, turns the view (an open hand) |
+| `&turnzone=0.2` | how much of the camera box, on each side, turns the view (an open hand). `&turnzone=0` switches turning off |
 | `&turnspeed=1.1` | how fast the view turns at the rim, in radians a second |
 | `&gain=1.2` | more reach for the same movement of the hand (default 1) |
 | `&cx=0.5`, `&cy=0.5` | the place in the camera's view that is the middle of the screen (0 left/top, 1 right/bottom) |
-| `&pinchon=0.16`, `&pinchoff=0.32` | how close thumb and index must be, as a fraction of the palm, to start and to let go of a pinch |
+| `&pinchon=0.22`, `&pinchoff=0.38` | how close thumb and index must be, as a fraction of a tilt-stable palm width, to start and to let go of a pinch |
+| `&debug` | shows the live pinch ratio in the camera preview |
 | `&swipe` | also let a fast swipe of the index draw the cut (off by default) |
-| `&region=0.36` | how much of the camera's view, out from its middle, spans the screen |
+| `&region=0.45` | how much of the camera's view, out from its middle, spans the screen (default fills most of the camera; was 0.36) |
 | `&quality=low` | drawn at 1x, 2048 shadows every 3rd frame, one physics step a frame, less dust, lite hand model at 15 a second |
 | `&quality=high` | keep the heavier defaults even on a retina screen |
 | `&pr=1` | the pixel ratio (default is already 1 on a retina screen, otherwise 1.25 at most) |

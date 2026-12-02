@@ -18,6 +18,11 @@ try {
     return { x: +w.feet.x.toFixed(3), y: +w.feet.y.toFixed(3), z: +w.feet.z.toFixed(3), yaw: +w.yaw.toFixed(4), pitch: +w.pitch.toFixed(4), broken: lab.ruin.broken, inside: lab.ruin.touches(mid, 0.3), phase: lab.spells.cleave.phase };
   });
   const near = (a, b, e = 0.08) => Math.hypot(a.x - b.x, a.z - b.z) < e && Math.abs(a.yaw - b.yaw) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01;
+  const waitRebuilt = async () => {
+    let last;
+    for (let i = 0; i < 20; i++) { last = await pose(); if (last.broken === 0) return last; await p.waitForTimeout(150); }
+    return last;
+  };
   await p.waitForTimeout(600);
   const start = await pose();
   // walk away from the start, then look a little to the side
@@ -38,8 +43,7 @@ try {
   await p.evaluate(() => { lab.walker.vel.set(0, 0, 0); lab.walker.speed = 0; });
   const beforeR = await pose();
   await p.keyboard.press('KeyR');
-  await p.waitForTimeout(1500);
-  const afterR = await pose();
+  const afterR = await waitRebuilt();
   check(afterR.broken === 0, 'R rebuilt the house', `broken ${afterR.broken}`);
   check(near(afterR, beforeR), 'R kept position and view', `${JSON.stringify(beforeR)} -> ${JSON.stringify(afterR)}`);
   // stand inside the footprint, rebuild, must be pushed out and not overlapping, view kept
@@ -52,8 +56,7 @@ try {
   await p.evaluate(() => { lab.ruin.blast(new lab.THREE.Vector3(-10, lab.world.ground(-10, 30) + 2, 30), 8, 3); });
   await p.waitForTimeout(400);
   await p.keyboard.press('KeyR');
-  await p.waitForTimeout(1500);
-  const nudged = await pose();
+  const nudged = await waitRebuilt();
   const outPad = Math.abs(nudged.x + 10) >= 4.9 + 0.6 || Math.abs(nudged.z - 30.0) >= 4.0 + 0.6;
   check(outPad && !nudged.inside, 'standing in the house, R steps them out and they do not overlap it', JSON.stringify(nudged));
   check(Math.abs(nudged.yaw - yaw0) < 0.01 && Math.abs(nudged.pitch - pitch0) < 0.01, 'view is unchanged after the nudge', `yaw ${yaw0}->${nudged.yaw} pitch ${pitch0}->${nudged.pitch}`);

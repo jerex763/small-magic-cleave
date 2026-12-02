@@ -34,7 +34,7 @@ try {
       };
       POSE.point = POSE.fist.map((v, i) => (i >= 5 && i <= 8 ? POSE.palm[i] : v));
       POSE.pinch = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -1.0] : i === 8 ? [-0.68, -1.12] : i === 7 ? [-0.6, -1.3] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
-      // (thumb and index close, but not under pinchon 0.16: about 0.26 of the palm)
+      // (thumb and index close, but not under pinchon: about 0.26 of the palm width)
       POSE.near = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -0.95] : i === 8 ? [-0.68, -1.21] : i === 7 ? [-0.6, -1.35] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
       const A = 4 / 3, s = 0.2;
       let now = 1000;
@@ -100,6 +100,13 @@ try {
     log('pinch cut', JSON.stringify(after));
     check(after.broken > 50, `the pinch cut the house (broken ${after.broken})`);
     await shot('6-pinch-cut');
+    // 4b. a second pinch-draw after a cut (no need to "open fully" first; cooldown is short)
+    await p.evaluate(() => lab.step(1 / 60, 40));
+    r = await H('palm', 0.4, 0.42, 14);
+    r = await H('pinch', 0.35, 0.45, 8);
+    await M('pinch', [0.35, 0.45], [0.68, 0.58], 24);
+    r = await H('palm', 0.68, 0.58, 12);
+    check(r.cuts === before.cuts + 2, `a second pinch-draw after a cut still cuts (${JSON.stringify(r)})`);
     // 5. a fist held a second: built again
     await p.evaluate(() => lab.step(1 / 60, 100));
     r = await H('fist', 0.5, 0.6, 36);
@@ -118,7 +125,7 @@ try {
     await M('point', [0.5, 0.55], [0.74, 0.63], 4);
     r = await H('point', 0.74, 0.63, 8);
     check(mid.phase === 'draw' && mid.mode === 'draw', `with &swipe, a fast swipe starts drawing (${JSON.stringify(mid)})`);
-    check((r.phase === 'strike' || r.phase === 'idle') && r.cuts === 2, `swipe slowed: cut made (${JSON.stringify(r)})`);
+    check((r.phase === 'strike' || r.phase === 'idle') && r.cuts === 3, `swipe slowed: cut made (${JSON.stringify(r)})`);
     await p.evaluate(() => lab.step(1 / 60, 80));
     log('log:', JSON.stringify(await p.evaluate(() => lab.hands.state.log)));
   }
