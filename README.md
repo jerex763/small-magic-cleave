@@ -53,8 +53,7 @@ The sandbox:
 | Move, look | WASD, mouse | left stick, right stick |
 | Cast (hold for more) | left button | right trigger |
 | Change spell | 1 to 9, or the wheel | shoulders |
-| Dash (upward with jump held) | Shift | right one of the four |
-| Sprint, jump | Shift held on, Space | press the left stick, bottom button |
+| Jump | Space | bottom button |
 | The Cleave (spell 9) | click to stop time, then drag a line and let go; right button to put it away | right trigger, then right trigger held and the right stick; left trigger |
 | Reset the meadow | R | hold the top one of the four |
 | Pause | P | Start |

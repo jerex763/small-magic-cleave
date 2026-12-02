@@ -35,6 +35,15 @@ try {
   });
   const away = await pose();
   check(Math.hypot(away.x - start.x, away.z - start.z) > 1.5, 'walked away from the start', `${start.x},${start.z} -> ${away.x},${away.z}`);
+  // Shift must not dash or sprint
+  await p.evaluate(() => { lab.walker.vel.set(0, 0, 0); lab.walker.speed = 0; });
+  const beforeShift = await pose();
+  await p.keyboard.down('ShiftLeft');
+  await p.waitForTimeout(250);
+  await p.keyboard.up('ShiftLeft');
+  await p.waitForTimeout(400);
+  const afterShift = await pose();
+  check(Math.hypot(afterShift.x - beforeShift.x, afterShift.z - beforeShift.z) < 0.15, 'Shift does not dash', `${JSON.stringify(beforeShift)} -> ${JSON.stringify(afterShift)}`);
   // cut the house (so a rebuild does something), then R
   await p.evaluate(() => { lab.walker.vel.set(0, 0, 0); lab.walker.speed = 0; lab.ruin.blast(new lab.THREE.Vector3(-10, lab.world.ground(-10, 30) + 2, 30), 8, 3); });
   await p.waitForTimeout(800);

@@ -19,16 +19,17 @@ import { QUALITY } from './quality.js';
 
 const CFG = {
   // a pinch: thumb tip to index tip, over a tilt-stable palm width (the larger of wrist→index MCP and index MCP→pinky
-  // MCP, in 3D). Fog Mirror's 0.22 / 0.38, held PINCH_FRAMES frames; one missed frame does not start the count over
-  pinchDown: 0.22, pinchUp: 0.38, pinchFrames: 3, minConf: 0.45,
-  ease1: 0.45, ease2: 0.22, releaseMs: 250, releaseFrames: 2, freshMs: 300,
+  // MCP, in 3D). Held PINCH_FRAMES frames; two missed frames do not start the count over. Hysteresis (pinchoff above
+  // pinchon) keeps a near-pinch from firing on its own; swipe stays off unless &swipe.
+  pinchDown: 0.30, pinchUp: 0.45, pinchFrames: 3, minConf: 0.35,
+  ease1: 0.65, ease2: 0.40, releaseMs: 250, releaseFrames: 2, freshMs: 300,
   // the Cleave's own
-  palmMs: 300, palmStill: 0.9, minSize: 0.09, aimSettleMs: 350, swipeStart: 1.6, swipeFrames: 2, swipeStop: 0.45,
+  palmMs: 300, palmStill: 0.9, minSize: 0.09, aimSettleMs: 180, swipeStart: 1.6, swipeFrames: 2, swipeStop: 0.45,
   swipeStopMs: 90, swipeMinTravel: 0.18, swipeMaxMs: 1600, fistMs: 1000, coolMs: 350, resetCoolMs: 2200,
   // where the hand is put on the screen. The camera's view is mapped about (cx, cy); REGION of it each way fills the
   // screen. GAIN > 1 needs less movement for the same reach. YOFF moves the point down (halves of the screen's height);
   // XOFF moves it right. A hand in the middle of the camera is the middle of the screen when both are 0, except YOFF
-  // (a comfortable laptop height sits high in the camera). &yoff=0.3&xoff=0.1&gain=1.2&pinchon=0.22&pinchoff=0.38
+  // (a comfortable laptop height sits high in the camera). &yoff=0.3&xoff=0.1&gain=1.2&pinchon=0.30&pinchoff=0.45
   // (the dashed box is most of the camera: about 90% across, and down to the lower part of the frame. cy is set so
   // the mapping's middle — and so the cursor's height, with yoff 0.3 — stays where it was when region was 0.36)
   region: 0.45, gain: 1, yoff: 0.3, xoff: 0, cx: 0.5, cy: 0.527,
@@ -57,7 +58,7 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
   const S = {
     status: sim ? 'simulated' : 'starting', pts: null, t: 0, size: 0, ratio: 9, pinch: false, fist: false, palm: false, indexExt: false,
     mode: 'idle', palmSince: 0, fistSince: 0, coolUntil: 0, resetUntil: 0, aimAt: 0, swipeRun: 0, slowSince: 0, drawFrom: 0, travel: 0,
-    raw: null, brush: null, hist: [], speed: 0, relCount: 0, relSince: 0, pinchRun: 0, score: 1, log: [], cuts: 0, resets: 0, aims: 0,
+    raw: null, brush: null, hist: [], speed: 0, relCount: 0, relSince: 0, pinchRun: 0, pinchMiss: 0, score: 1, log: [], cuts: 0, resets: 0, aims: 0,
     turn: { x: 0, y: 0 }, wantTurn: { x: 0, y: 0 }, pinchGo: false, pinchWait: 0,
   };
   const queue = [];
@@ -148,7 +149,7 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
   /** One frame of landmarks (MediaPipe's, normalised 0..1, as the camera sees them), at `now` ms. `score` is the model's confidence, 0..1. */
   function frame(lm, now, aspect = 4 / 3, score = 1) {
     S.t = now; S.score = score;
-    if (!lm) { if (S.mode === 'draw' && now - S.seen > CFG.freshMs) up('hand lost'); S.palmSince = 0; S.fistSince = 0; S.pinchRun = 0; S.wantTurn.x = S.wantTurn.y = 0; return; }
+    if (!lm) { if (S.mode === 'draw' && now - S.seen > CFG.freshMs) up('hand lost'); S.palmSince = 0; S.fistSince = 0; S.pinchRun = 0; S.pinchMiss = 0; S.wantTurn.x = S.wantTurn.y = 0; return; }
     // (mirrored, as a selfie; distances in heights of the frame, so a hand is the same size whichever way it turns)
     const pts = lm.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z ?? 0 }));
     S.aspect = aspect;
@@ -160,16 +161,20 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
     const size = Math.max(d3(0, 5), d3(5, 17), 1e-6);
     S.size = size; S.ratio = d3(4, 8) / size;
     S.fist = FIST.every(([tip, mid]) => d(tip, 0) < d(mid, 0));
-    // a pinch: below PINCH_DOWN for a few frames, let go past PINCH_UP. One missed frame does not restart the count.
+    // a pinch: below PINCH_DOWN for a few frames, let go past PINCH_UP. Two missed frames do not restart the count.
     // Confidence is only a soft gate (a raised or tilted hand often sits under 0.7 and used to drop the pinch).
     const sure = size >= CFG.minSize && score >= CFG.minConf;
     const pinchLikely = !S.fist && size >= CFG.minSize && S.ratio < CFG.pinchDown;
     if (S.pinch) {
-      if (S.fist || S.ratio >= CFG.pinchUp) { S.pinch = false; S.pinchRun = 0; }
+      if (S.fist || S.ratio >= CFG.pinchUp) { S.pinch = false; S.pinchRun = 0; S.pinchMiss = 0; }
     } else if (pinchLikely) {
+      S.pinchMiss = 0;
       S.pinchRun += 1;
       if (S.pinchRun >= CFG.pinchFrames) S.pinch = true;
-    } else S.pinchRun = Math.max(0, S.pinchRun - 1);
+    } else {
+      S.pinchMiss += 1;
+      if (S.pinchMiss > 2) S.pinchRun = Math.max(0, S.pinchRun - 1);
+    }
     S.indexExt = d(8, 0) > d(6, 0);
     S.palm = !S.fist && !S.pinch && FIST.every(([tip, mid]) => d(tip, 0) > d(mid, 0) * 1.12) && d(4, 17) / size > 0.85 && S.ratio > 0.5;
     S.pts = pts; S.seen = now;

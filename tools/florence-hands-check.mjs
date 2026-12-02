@@ -34,8 +34,8 @@ try {
       };
       POSE.point = POSE.fist.map((v, i) => (i >= 5 && i <= 8 ? POSE.palm[i] : v));
       POSE.pinch = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -1.0] : i === 8 ? [-0.68, -1.12] : i === 7 ? [-0.6, -1.3] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
-      // (thumb and index close, but not under pinchon: about 0.26 of the palm width)
-      POSE.near = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -0.95] : i === 8 ? [-0.68, -1.21] : i === 7 ? [-0.6, -1.35] : i === 6 ? [-0.45, -1.2] : i === 3 ? [-0.65, -0.75] : v));
+      // (thumb and index close, but not under pinchon 0.30: about 0.37 of the palm width)
+      POSE.near = POSE.palm.map((v, i) => (i === 4 ? [-0.7, -0.95] : i === 8 ? [-0.68, -1.32] : i === 7 ? [-0.6, -1.42] : i === 6 ? [-0.45, -1.25] : i === 3 ? [-0.65, -0.75] : v));
       const A = 4 / 3, s = 0.2;
       let now = 1000;
       window.__hand = (pose, px, py, frames = 1) => {

@@ -50,11 +50,11 @@ export class Input {
     const s = {
       move: { x, y },
       walk: this.walkToggle !== (k.has('AltLeft') || k.has('AltRight')),
-      sprint: k.has('ShiftLeft') || k.has('ShiftRight'),
+      sprint: false,
       strafe: (this.mouse.right && document.pointerLockElement === this.el) || k.has('KeyF'),
       jump: this.pressed.has('Space'), jumpHeld: k.has('Space'),
-      // (the sandbox: Shift pressed is a dash, and held on is a sprint; a duel reads its own keys)
-      dash: this.pressed.has('ShiftLeft') || this.pressed.has('ShiftRight'), resetHold: 0,
+      // (Florence, 2 Dec: no dash or sprint; Shift does nothing. A duel still reads Shift in its own handler.)
+      dash: false, resetHold: 0,
       look: { x: this.mouse.x * this.sensitivity, y: this.mouse.y * this.sensitivity },
       zoom: this.mouse.wheel,
       device: 'keyboard',
@@ -65,7 +65,7 @@ export class Input {
     this.mouse.x = this.mouse.y = this.mouse.wheel = 0;
     this.pressed.clear();
 
-    // gamepad: left stick moves (its tilt sets the speed), right stick looks, pressing the left stick sprints, the
+    // gamepad: left stick moves (its tilt sets the speed), right stick looks, the
     // bottom button jumps, the right trigger casts, the shoulders change spell, Start pauses
     const pad = this.pads ? [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected) : null;
     if (pad) {
@@ -82,9 +82,6 @@ export class Input {
       const held = pad.buttons.some((b, i) => i !== 16 && (b.pressed || b.value > 0.4));
       if (this.hush && !held) this.hush = false;
       if (this.hush) { s.any = true; if (rx || ry || pl > 0.01) s.device = 'pad'; return s; }
-      if (btn(10) && !this.pad.l3) this.pad.sprint = !this.pad.sprint;
-      if (pl < 0.2) this.pad.sprint = false;
-      if (this.pad.sprint) s.sprint = true;
       s.cast = (pad.buttons[7]?.value ?? 0) > 0.4;
       if (btn(5) && !this.pad.rb) s.spell = 1; else if (btn(4) && !this.pad.lb) s.spell = -1;
       if (btn(9) && !this.pad.start) s.pause = true;
@@ -103,8 +100,6 @@ export class Input {
       this.pad.yFor = btn(3) ? (this.pad.yFor ?? 0) + dt : 0;
       if (this.pad.yFor >= 0.5 && !this.pad.yDone) { s.reset = true; this.pad.yDone = true; }
       s.resetHold = this.pad.yDone ? 0 : Math.min(1, this.pad.yFor / 0.5);
-      // (the right one of the four: a dash, in the sandbox)
-      if (btn(1) && !this.pad.b) s.dash = true;
       this.pad.b = btn(1);
       if (!btn(3)) this.pad.yDone = false;
       if (btn(11) && !this.pad.r3) s.view = true;

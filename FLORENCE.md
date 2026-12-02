@@ -39,7 +39,7 @@ A window taller than it is wide (9:16) is framed for portrait: a narrower view, 
 Click to begin (the mouse is captured; Esc frees it). Left click starts the Cleave: time slows. Move the mouse to
 aim the blade, hold the left button and drag across the house to draw the cut, release to strike. **R** (or a fist
 held a second, with `&hands`) rebuilds the house; you stay where you are and keep looking the same way. If that would
-leave you inside the house, you are stepped out. WASD moves, Space jumps, Shift dashes, V changes view, P pauses, H hides the hint.
+leave you inside the house, you are stepped out. WASD moves, Space jumps, V changes view, P pauses, H hides the hint.
 
 ## What changed
 
@@ -85,7 +85,7 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | `&turn` | opt in to view turning: an open hand in the outer fifth of the camera box yaws the view (off by default). `&turnzone=` and `&turnspeed=` only apply with `&turn` |
 | `&gain=1.2` | more reach for the same movement of the hand (default 1) |
 | `&cx=0.5`, `&cy=0.5` | the place in the camera's view that is the middle of the screen (0 left/top, 1 right/bottom) |
-| `&pinchon=0.22`, `&pinchoff=0.38` | how close thumb and index must be, as a fraction of a tilt-stable palm width, to start and to let go of a pinch |
+| `&pinchon=0.30`, `&pinchoff=0.45` | how close thumb and index must be, as a fraction of a tilt-stable palm width, to start and to let go of a pinch |
 | `&debug` | shows the live pinch ratio in the camera preview |
 | `&swipe` | also let a fast swipe of the index draw the cut (off by default) |
 | `&region=0.45` | how much of the camera's view, out from its middle, spans the screen (default fills most of the camera; was 0.36) |
@@ -102,7 +102,7 @@ until a pinch is confirmed, then gold.
 
 ## Walking
 
-WASD (or the arrow keys) move, Space jumps, Shift dashes or sprints, V changes the view. They work in every
+WASD (or the arrow keys) move, Space jumps, V changes the view. They work in every
 gesture, including an open palm (aim) and a pinch (the cut): the Cleave still slows the world, but you do not
 stand still. The mouse looks around; in mouse-only mode the look aims the brush while you cut, and WASD still move.
 
