@@ -37,8 +37,9 @@ A window taller than it is wide (9:16) is framed for portrait: a narrower view, 
 ## Controls
 
 Click to begin (the mouse is captured; Esc frees it). Left click starts the Cleave: time slows. Move the mouse to
-aim the blade, hold the left button and drag across the house to draw the cut, release to strike. **R** rebuilds the
-house and puts the camera back. WASD moves, Space jumps, Shift dashes, V changes view, P pauses, H hides the hint.
+aim the blade, hold the left button and drag across the house to draw the cut, release to strike. **R** (or a fist
+held a second, with `&hands`) rebuilds the house; you stay where you are and keep looking the same way. If that would
+leave you inside the house, you are stepped out. WASD moves, Space jumps, Shift dashes, V changes view, P pauses, H hides the hint.
 
 ## What changed
 
@@ -48,7 +49,8 @@ house and puts the camera back. WASD moves, Space jumps, Shift dashes, V changes
   lanterns and a red torii.
 - `src/structures.js`: with `?cleave`, only the cottage's site is raised, and it is the Japanese house.
 - `src/ruin.js`: colours for the house's pieces.
-- `src/meadow/world.js`: with `?cleave`, the near trees are cherries in blossom, and two more stand by the house.
+- `src/meadow/world.js`: with `?cleave`, the near trees are cherries in blossom, two more stand by the house, and
+  distant low-poly mountains (a Fuji-like snow peak and softer ranges, no shadows, no physics) sit in the sky behind it.
 - `src/main.js`, `src/spells.js`, `index.html`: the `?cleave` / `?clean` modes, camera placement, portrait framing, credit line.
 - `src/stub-sounds.js`, `src/sound.js`: code-made stand-ins for the Cleave's recordings, which this repo does not carry.
 - `tools/florence-shots.mjs`, `tools/florence-hud.mjs`: headless stills (`--gpu` to use the graphics card).
@@ -67,7 +69,8 @@ asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/hand3d.
 | Open palm, fingers spread, held still about 0.3 s | Time stops: the Cleave is drawn, as the first click |
 | Then pinch thumb and index and move | Draws the cut where the pinch goes; open the pinch (about 0.25 s) to strike |
 | Fast swipe (`&swipe` only) | Draws the cut along the swipe; off by default |
-| Fist held about 1 s | Rebuilds the house, as R |
+| Fist held about 1 s | Rebuilds the house, as R (you stay where you are) |
+| Open hand at the left or right edge of the camera box | Turns the view that way; faster the nearer the rim. A little of the same at the top and bottom. Does not turn while you pinch or aim. `&turnzone=0.2&turnspeed=1.1` |
 
 The hand in the game copies the tracked one: each finger bends as yours does, a pinch closes its thumb and index
 together, a fist closes it, and while drawing it leans after the stroke. The light of the spell comes from its index
@@ -80,6 +83,8 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | --- | --- |
 | `&yoff=0.3` | moves the hand's point down the screen, in halves of its height (default 0.3; 0 is the old mapping, negative moves it up) |
 | `&xoff=0.1` | moves the point right (default 0; negative moves it left). A hand in the middle of the camera is the middle of the screen |
+| `&turnzone=0.2` | how much of the camera box, on each side, turns the view (an open hand) |
+| `&turnspeed=1.1` | how fast the view turns at the rim, in radians a second |
 | `&gain=1.2` | more reach for the same movement of the hand (default 1) |
 | `&cx=0.5`, `&cy=0.5` | the place in the camera's view that is the middle of the screen (0 left/top, 1 right/bottom) |
 | `&pinchon=0.16`, `&pinchoff=0.32` | how close thumb and index must be, as a fraction of the palm, to start and to let go of a pinch |

@@ -58,7 +58,7 @@ const florence = q.has('cleave'), clean = q.has('clean');
 if (clean) document.body.classList.add('shot', 'clean');
 if (florence && !clean) { const c = document.getElementById('credit'); if (c) c.hidden = false; }
 // (only the Cleave is in hand: the other medallions are not shown, and the hint does not offer them)
-if (florence && !q.has('allspells')) { document.body.classList.add('cleave-only'); const h = document.getElementById('hint'); if (h) h.innerHTML = 'Click: time stops &middot; hold and drag across the house: draw the cut &middot; let go: it falls<br>R builds it again &middot; WASD move (always, even while cutting) &middot; Space jump &middot; V changes the view &middot; H hides this'; }
+if (florence && !q.has('allspells')) { document.body.classList.add('cleave-only'); const h = document.getElementById('hint'); if (h) h.innerHTML = 'Click: time stops &middot; hold and drag across the house: draw the cut &middot; let go: it falls<br>R builds the house again (you stay where you are) &middot; WASD move (always, even while cutting) &middot; Space jump &middot; V changes the view &middot; H hides this'; }
 let duelling = !q.has('sandbox') && !q.has('nowizard') && !florence;
 // What is missing from this copy, said where it is seen: one line at the foot of the page.
 const lacking = [];
@@ -120,7 +120,7 @@ addEventListener('resize', fitView);
 const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
-const world = await createWorld({ air, renderer, scene, say, turn });
+const world = await createWorld({ air, renderer, scene, say, turn, florence });
 // (a tall window sees as wide as a 16:9 one would at the meadow's own angle, and no wider than a set measure)
 const fovBase = () => { const a = innerWidth / innerHeight; if (!florence || a >= 1) return world.fov; const wide = 2 * Math.atan(Math.tan((world.fov * Math.PI) / 360) * Math.min(16 / 9, 0.82)); return Math.min(100, (360 / Math.PI) * Math.atan(Math.tan(wide / 2) / a)); };
 const camera = new THREE.PerspectiveCamera(fovBase(), innerWidth / innerHeight, 0.12, world.far);
@@ -196,7 +196,7 @@ const hands = handsOn ? createHands({ spells, cleave, reset: () => resetMeadow()
 // (the rigged hand, hand3d.js; &oldhand: the one made of plain shapes, arm.js; &staff: the staff, as without ?hands)
 const arm = handsOn && !q.has('staff') ? (q.has('oldhand') ? createArm({ staff }) : createHand3d({ staff })) : null;
 if (arm) staff.rig.visible = false;
-if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = (q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move: the cut &middot; a fist held a second: built again') + '<br>WASD move, Space jump, V changes the view (all still work while you aim or cut) &middot; the mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
+if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = (q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move: the cut &middot; a fist held a second: built again') + '<br>An open hand at the camera\'s edge looks around &middot; WASD move, Space jump, V changes the view (all still work while you aim or cut) &middot; the mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
 spellsBar.select(spells?.selected ?? 0);
 // Where Florence's cut is seen from: off the cottage's front corner, a little above it. Further off in a tall window.
 const COTTAGE = [-10, 30];
@@ -238,23 +238,48 @@ let free = null;
 let shaking = 0;
 const blastAt = new THREE.Vector3(), behind = new THREE.Vector3(), anchor = new THREE.Vector3(), eyeAt = { position: new THREE.Vector3() };
 // The sandbox put back as it was: the buildings raised again, every tree standing, the ground unburnt and unfrozen,
-// the earth untorn, no fire anywhere, nothing in the air. Whoever plays stays where they stand. (R, or the top button held.)
+// the earth untorn, no fire anywhere, nothing in the air. Whoever plays stays where they stand. (R, or the top button held;
+// a fist held a second, in ?hands, is the same.) In Florence's cut the view used to jump back to the start: it no longer does.
 const state0 = world.state.data.slice(), woods0 = world.trees.map((t) => (t ? [t.burnt ?? 0, t.frost ?? 0] : null));
 const resetTip = document.getElementById('reset-tip');
 if (resetTip) resetTip.hidden = Boolean(duel) || !spells || capture;
 const wideQ = new THREE.Quaternion(), wideM = new THREE.Matrix4();
+// (the house itself, not the whole levelled yard: used to step them out if a rebuild would trap them inside)
+const HOUSE = { x: -10, z: 30.0, hx: 4.9, hz: 4.0 };
+function ejectFoot(f) {
+  const mx = HOUSE.hx + 0.7, mz = HOUSE.hz + 0.7, dx = f.x - HOUSE.x, dz = f.z - HOUSE.z;
+  if (Math.abs(dx) < mx && Math.abs(dz) < mz) {
+    const px = mx - Math.abs(dx), pz = mz - Math.abs(dz);
+    if (px < pz) f.x = HOUSE.x + Math.sign(dx || 1) * mx; else f.z = HOUSE.z + Math.sign(dz || 1) * mz;
+    return true;
+  }
+  return false;
+}
+function clearHouse(f) {
+  // (step out of the footprint first, then off any volume still touching, so the house is not raised through them)
+  const wasIn = ejectFoot(f);
+  const mid = { x: f.x, y: f.y + 0.9, z: f.z };
+  if (wasIn || ruin?.touches?.(mid, 0.32)) {
+    for (let i = 0; i < 8; i++) world.blockers?.(f);
+  }
+  f.y = (world.walk ?? world.ground)(f.x, f.z, f.y);
+  walker.grounded = true; walker.vel.y = 0;
+}
 function resetMeadow() {
   if (!spells || duel) return;
-  standForFilm();
+  // (Florence: rebuild the house only; keep where they stand and where they look. If that is inside the house, step them out.)
+  if (!florence) standForFilm();
   if (resetTip) { resetTip.classList.add('done'); setTimeout(() => resetTip.classList.remove('done'), 450); }
   spells.reset();
   time.forget();
   // (the ground first, filled where it was dug: then what stands on it is put back)
   world.unbare(0);
+  if (florence) ejectFoot(walker.feet);
   ruin?.reset();
   fire.reset();
   world.state.data.set(state0); world.state.touch();
   world.trees.forEach((t, i) => { if (!t || !woods0[i]) return; t.burnt = woods0[i][0]; t.frost = woods0[i][1]; t.burning = 0; t.warm = 0; t.shake = 0; world.treeChanged(t); });
+  if (florence) clearHouse(walker.feet);
 }
 // The sandbox has the duel's dash: the same bound on a gust, as far and as fast (duel.js, RULES.dash), upward with a
 // jump held, and one to spend at a time. Shift, or the right one of a pad's four. It has no medallion: it is not a spell.
@@ -312,7 +337,13 @@ function tick(dt) {
   if (resetTip && !resetTip.hidden) resetTip.style.setProperty('--g', inp.resetHold ?? 0);
   // (while the Cleave is drawn the look moves its brush, and the view holds still)
   // (and while its brush is out he stands where he is; the right button, or a pad's left trigger, puts it away)
-  hands?.update();
+  hands?.update(dt);
+  // (an open hand in the camera's edge bands turns the view, as a mouse look; not while aiming or cutting)
+  if (handsOn && hands?.state.turn) {
+    const sp = (hands.cfg.turnSpeed ?? 1.1) * dt;
+    inp.look.x += hands.state.turn.x * sp;
+    inp.look.y += hands.state.turn.y * sp * 0.4;
+  }
   if (cleave?.locked && inp.strafe) cleave.cancel();
   // (Florence: an open palm or a click used to freeze WASD, because the Cleave holds the view and had also
   // cleared movement, and walking was ticked at the Cleave's slowed clock — nearly stopped. Walking, jumping

@@ -10,6 +10,8 @@
 //   an open palm, raised and held still PALM_MS     the Cleave is taken out (time stops): as the first click
 //   then, a pinch held PINCH_FRAMES, moved           draws the cut where it goes; let the pinch go and it falls
 //   a fist held FIST_MS                               the house is built again: as R
+//   an open hand (not a pinch, not a fist) at the camera region's edge
+//                                                     turns the view that way; the middle does not
 //   (&swipe: a fast swipe of the index also draws; off by default — it fired before a pinch, Florence, 2 Dec)
 // The mouse goes on working as before. C shows or hides the preview (?clean starts with it hidden).
 import { QUALITY } from './quality.js';
@@ -27,13 +29,15 @@ const CFG = {
   // XOFF moves it right. A hand in the middle of the camera is the middle of the screen when both are 0, except YOFF
   // (a comfortable laptop height sits high in the camera). &yoff=0.3&xoff=0.1&gain=1.2&pinchon=0.16&pinchoff=0.32
   region: 0.36, gain: 1, yoff: 0.3, xoff: 0, cx: 0.5, cy: 0.5,
+  // an open hand in the outer TURNZONE of the camera region (each side) turns the view; speed is at the rim, in rad/s
+  turnZone: 0.2, turnSpeed: 1.1,
   swipe: false,
 };
 {
   const q = new URLSearchParams(location.search);
   CFG.swipe = q.has('swipe');
-  const alias = { pinchon: 'pinchDown', pinchoff: 'pinchUp' };
-  for (const k of ['yoff', 'xoff', 'gain', 'cx', 'cy', 'region', 'pinchon', 'pinchoff']) {
+  const alias = { pinchon: 'pinchDown', pinchoff: 'pinchUp', turnzone: 'turnZone', turnspeed: 'turnSpeed' };
+  for (const k of ['yoff', 'xoff', 'gain', 'cx', 'cy', 'region', 'pinchon', 'pinchoff', 'turnzone', 'turnspeed']) {
     if (q.has(k) && Number.isFinite(Number(q.get(k)))) CFG[alias[k] ?? k] = Number(q.get(k));
   }
 }
@@ -45,6 +49,7 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
     status: sim ? 'simulated' : 'starting', pts: null, t: 0, size: 0, ratio: 9, pinch: false, fist: false, palm: false, indexExt: false,
     mode: 'idle', palmSince: 0, fistSince: 0, coolUntil: 0, resetUntil: 0, aimAt: 0, swipeRun: 0, slowSince: 0, drawFrom: 0, travel: 0,
     raw: null, brush: null, hist: [], speed: 0, relCount: 0, relSince: 0, pinchRun: 0, score: 1, log: [], cuts: 0, resets: 0, aims: 0,
+    turn: { x: 0, y: 0 }, wantTurn: { x: 0, y: 0 },
   };
   const queue = [];
   let pulse = 0;
@@ -69,7 +74,26 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
     cx.save(); cx.clearRect(0, 0, W, H); cx.fillStyle = 'rgba(10,12,20,0.55)'; cx.fillRect(0, 0, W, H);
     if (video.readyState >= 2) { cx.translate(W, 0); cx.scale(-1, 1); cx.drawImage(video, 0, 0, W, H); cx.setTransform(1, 0, 0, 1, 0, 0); }
     // (the part of the view that is mapped onto the screen)
-    const r = CFG.region / CFG.gain, x0 = CFG.cx + (-1 - CFG.xoff) * r, y0 = CFG.cy + (-1 - CFG.yoff) * r; cx.strokeStyle = 'rgba(255,241,201,0.35)'; cx.setLineDash([4, 4]); cx.strokeRect(x0 * W, y0 * H, 2 * r * W, 2 * r * H); cx.setLineDash([]);
+    const r = CFG.region / CFG.gain, x0 = CFG.cx + (-1 - CFG.xoff) * r, y0 = CFG.cy + (-1 - CFG.yoff) * r, rw = 2 * r * W, rh = 2 * r * H, zx = CFG.turnZone * rw, zy = CFG.turnZone * rh;
+    // (the outer bands where an open hand turns the view, faint until it does)
+    cx.fillStyle = 'rgba(255,241,201,0.10)'; cx.fillRect(x0 * W, y0 * H, zx, rh); cx.fillRect(x0 * W + rw - zx, y0 * H, zx, rh);
+    cx.fillStyle = 'rgba(255,241,201,0.06)'; cx.fillRect(x0 * W + zx, y0 * H, rw - 2 * zx, zy); cx.fillRect(x0 * W + zx, y0 * H + rh - zy, rw - 2 * zx, zy);
+    cx.strokeStyle = 'rgba(255,241,201,0.35)'; cx.setLineDash([4, 4]); cx.strokeRect(x0 * W, y0 * H, rw, rh); cx.setLineDash([]);
+    const arrow = (ax, ay, dir, amt, big) => {
+      if (amt < 0.04) return;
+      const s = (big ? 9 : 6) + (big ? 10 : 6) * Math.min(1, amt);
+      cx.fillStyle = `rgba(255,241,201,${0.35 + 0.5 * Math.min(1, amt)})`;
+      cx.beginPath();
+      if (dir === 'r') { cx.moveTo(ax - s, ay - s); cx.lineTo(ax + s, ay); cx.lineTo(ax - s, ay + s); }
+      else if (dir === 'l') { cx.moveTo(ax + s, ay - s); cx.lineTo(ax - s, ay); cx.lineTo(ax + s, ay + s); }
+      else if (dir === 'd') { cx.moveTo(ax - s, ay - s); cx.lineTo(ax, ay + s); cx.lineTo(ax + s, ay - s); }
+      else { cx.moveTo(ax - s, ay + s); cx.lineTo(ax, ay - s); cx.lineTo(ax + s, ay + s); }
+      cx.fill();
+    };
+    arrow(x0 * W + rw - zx * 0.5, y0 * H + rh * 0.5, 'r', Math.max(0, S.turn.x), true);
+    arrow(x0 * W + zx * 0.5, y0 * H + rh * 0.5, 'l', Math.max(0, -S.turn.x), true);
+    arrow(x0 * W + rw * 0.5, y0 * H + zy * 0.5, 'u', Math.max(0, -S.turn.y), false);
+    arrow(x0 * W + rw * 0.5, y0 * H + rh - zy * 0.5, 'd', Math.max(0, S.turn.y), false);
     if (S.pts && S.t - S.seen < CFG.freshMs) {
       const P = S.pts.map((p) => [p.x * W, p.y * H]);
       cx.lineWidth = 2; cx.strokeStyle = S.mode === 'draw' ? '#ffd76a' : S.fist ? '#ff7a6a' : S.palm ? '#9fe8a0' : '#ffffff';
@@ -99,7 +123,7 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
   /** One frame of landmarks (MediaPipe's, normalised 0..1, as the camera sees them), at `now` ms. `score` is the model's confidence, 0..1. */
   function frame(lm, now, aspect = 4 / 3, score = 1) {
     S.t = now; S.score = score;
-    if (!lm) { if (S.mode === 'draw' && now - S.seen > CFG.freshMs) up('hand lost'); S.palmSince = 0; S.fistSince = 0; S.pinchRun = 0; return; }
+    if (!lm) { if (S.mode === 'draw' && now - S.seen > CFG.freshMs) up('hand lost'); S.palmSince = 0; S.fistSince = 0; S.pinchRun = 0; S.wantTurn.x = S.wantTurn.y = 0; return; }
     // (mirrored, as a selfie; distances in heights of the frame, so a hand is the same size whichever way it turns)
     const pts = lm.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z ?? 0 }));
     S.aspect = aspect;
@@ -131,10 +155,15 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
     S.brush.x += (S.raw.x - S.brush.x) * (swiping ? 0.7 : CFG.ease2); S.brush.y += (S.raw.y - S.brush.y) * (swiping ? 0.7 : CFG.ease2);
 
     const phase = cleave.phase;
+    const pr = CFG.region / CFG.gain, px0 = CFG.cx + (-1 - CFG.xoff) * pr, py0 = CFG.cy + (-1 - CFG.yoff) * pr;
+    const palmU = ((pts[0].x + pts[9].x) * 0.5 - px0) / (2 * pr), palmV = ((pts[0].y + pts[9].y) * 0.5 - py0) / (2 * pr);
+    const band = (t, z) => { const zz = Math.min(0.49, Math.max(0.01, z)); if (t < zz) return -Math.min(1, (zz - t) / zz); if (t > 1 - zz) return Math.min(1, (t - (1 - zz)) / zz); return 0; };
+    // (only the left/right bands block a new aim: the palm hangs below the fingers, so the lower band would stop it)
+    const inTurn = CFG.turnZone > 0 && Math.abs(band(palmU, CFG.turnZone)) > 0;
     // a fist held: built again (not while a cut is being drawn)
     if (S.fist && near && S.mode !== 'draw') { S.fistSince ||= now; if (now - S.fistSince >= CFG.fistMs && now > S.resetUntil) { queue.push({ do: 'reset' }); S.resetUntil = now + CFG.resetCoolMs; S.coolUntil = now + CFG.coolMs; S.fistSince = 0; S.resets++; say('fist: rebuild'); } } else S.fistSince = 0;
-    // an open palm held still: the Cleave taken out
-    if (phase === 'idle' && S.mode === 'idle' && S.palm && near && S.speed < CFG.palmStill && now > S.coolUntil) {
+    // an open palm held still: the Cleave taken out (not while the hand is in a left/right turn band, or it would stop the look)
+    if (phase === 'idle' && S.mode === 'idle' && S.palm && near && S.speed < CFG.palmStill && now > S.coolUntil && !inTurn) {
       S.palmSince ||= now;
       if (now - S.palmSince >= CFG.palmMs) { queue.push({ do: 'click' }); S.mode = 'aim'; S.aimAt = now; S.palmSince = 0; S.aims++; say('palm: aim'); }
     } else S.palmSince = 0;
@@ -164,11 +193,24 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
         if (now - S.drawFrom > CFG.swipeMaxMs) up('swipe too long');
       }
     }
+    // an open palm in the outer band turns the view; not while pinching or drawing, so aim and the cut stay still
+    const canTurn = S.palm && near && sure && !S.pinch && !S.fist && S.mode !== 'draw' && phase !== 'draw' && phase !== 'strike';
+    if (canTurn && inTurn) {
+      S.wantTurn.x = band(palmU, CFG.turnZone);
+      S.wantTurn.y = band(palmV, CFG.turnZone);
+    } else { S.wantTurn.x = 0; S.wantTurn.y = 0; }
   }
   function up(why) { queue.push({ do: 'up' }); S.mode = 'idle'; S.coolUntil = S.t + CFG.coolMs; S.cuts++; say(`cut (${why})`); }
 
   // ---------------------------------------------------------------------------------------------- each frame of the game
-  function update() {
+  function update(dt = 1 / 60) {
+    // (a pinch or a cut stops the turn at once, so looking does not keep drifting while you draw)
+    if (S.pinch || S.mode === 'draw') { S.turn.x = S.turn.y = 0; S.wantTurn.x = S.wantTurn.y = 0; }
+    else {
+      const k = 1 - Math.exp(-Math.max(0, dt) * 10);
+      S.turn.x += (S.wantTurn.x - S.turn.x) * k; S.turn.y += (S.wantTurn.y - S.turn.y) * k;
+      if (Math.abs(S.turn.x) < 0.01) S.turn.x = 0; if (Math.abs(S.turn.y) < 0.01) S.turn.y = 0;
+    }
     if (pulse > 0 && --pulse === 0) spells.release();
     while (queue.length && pulse === 0) {
       const a = queue.shift();

@@ -94,7 +94,7 @@ const inside = (list, x, z) => Math.max(...list.map(([x0, z0, x1, z1]) => Math.m
 // What is under the meadow, going down: topsoil, earth, clay, stone.
 const EARTH = ['#3a2b20', '#80603f', '#b89060', '#6e5a48'].map((hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; });
 
-export async function createWorld({ air, scene, say, turn }) {
+export async function createWorld({ air, scene, say, turn, florence = false }) {
   const U = air.uniforms, group = new THREE.Group(), R = rng(4242), any = (list) => list[Math.floor(R() * list.length)];
   const paint = createPaint(air), dabs = createDabs(paint.leaf, paint.leafDepth), solids = createSolids(paint.solid, paint.solidDepth);
   const colliders = [], crowns = [], tmp = new THREE.Color(), nrm = V(0, 1, 0);
@@ -766,22 +766,48 @@ export async function createWorld({ air, scene, say, turn }) {
       made++;
     }
     // and the ranges past them, one behind another, to the mountain
-    const RANGES = [
+    // (Florence's cut: closer, cheaper rings and a Fuji-like snow peak behind the house, with a milder haze so they
+    // still read; they do not cast shadows and are not in the physics.)
+    let peakOff = 1.86;
+    if (florence) {
+      const hx = -10, hz = 30, view = 13, turn = 32 * Math.PI / 180;
+      const camX = hx + Math.sin(turn) * view, camZ = hz + Math.cos(turn) * view;
+      const fx = hx - camX, fz = hz - camZ, fl = Math.hypot(fx, fz) || 1;
+      const px = camX + (fx / fl) * 820 + (fz / fl) * 210, pz = camZ + (fz / fl) * 820 + (-fx / fl) * 210;
+      peakOff = -Math.atan2(pz - HOME[1], px - HOME[0]);
+    }
+    const RANGES = florence ? [
+      { far: 280, lo: 1.8, hi: 4.6, f: 2.6, pig: '#4a8a62', s: 3, wood: 1 },
+      { far: 460, lo: 2.8, hi: 6.4, f: 2.1, pig: '#5a8aa0', s: 11, wood: 0.45 },
+      { far: 680, lo: 3.8, hi: 7.8, f: 1.8, pig: '#7a96c0', s: 19, wood: 0 },
+      { far: 920, lo: 5.2, hi: 9.2, f: 1.45, pig: '#9aacc8', s: 29, wood: 0, peak: true },
+    ] : [
       { far: 520, lo: 2.5, hi: 6.5, f: 2.4, pig: '#2f8a52', s: 3, wood: 1 },
       { far: 900, lo: 4.5, hi: 9.5, f: 2.0, pig: '#3f7fa0', s: 11, wood: 0.5 },
       { far: 1500, lo: 6.5, hi: 13, f: 1.7, pig: '#5f86c8', s: 19, wood: 0 },
       { far: 2400, lo: 8, hi: 14, f: 1.4, pig: '#8fa8e0', s: 29, wood: 0, peak: true },
     ];
-    const SEG = 720, pos = [], col = [], dat = [], index = [], pig = new THREE.Color();
-    RANGES.forEach(({ far, lo, hi, f, pig: colour, s, wood, peak }, layer) => {
+    const SEG = florence ? 192 : 720, pos = [], col = [], dat = [], index = [], pig = new THREE.Color();
+    RANGES.forEach(({ far, lo, hi, f, pig: colour, s, wood, peak }) => {
       const first = pos.length / 3;
       pig.set(colour);
       for (let i = 0; i <= SEG; i++) {
         const a = (i / SEG) * TAU, ca = Math.cos(a), sa = Math.sin(a);
         const sw = Math.min(1, Math.max(0, 0.5 + 0.55 * noise(ca * f + s, sa * f + s * 1.7) + 0.26 * noise(ca * f * 2.9 + s * 3, sa * f * 2.9) + 0.08 * noise(ca * f * 8 + 5, sa * f * 8 + s)));
         let deg = lo + (hi - lo) * sw;
-        // the mountain: to the north, a little left of the way ahead
-        if (peak) { const da = Math.atan2(Math.sin(a + 1.86), Math.cos(a + 1.86)); deg += 15 * Math.exp(-((Math.abs(da) / 0.2) ** 1.5)) * (0.92 + 0.12 * noise(a * 30, 3)) + 7 * Math.exp(-((Math.abs(da - 0.4) / 0.14) ** 1.6)); }
+        // the mountain: in the sandbox, to the north, a little left of the way ahead; in Florence's cut, a Fuji-like
+        // cone a little to the right of the house, plus a softer sister peak, so both sit in the default view's sky
+        if (peak) {
+          const da = Math.atan2(Math.sin(a + peakOff), Math.cos(a + peakOff));
+          if (florence) {
+            const fuji = Math.exp(-((Math.abs(da) / 0.155) ** 1.2));
+            const shoulder = Math.exp(-((Math.abs(da) / 0.4) ** 2));
+            const ridge = Math.exp(-((Math.abs(da - 0.55) / 0.28) ** 1.6));
+            deg += 16.5 * fuji + 5 * shoulder + 5.5 * ridge;
+          } else {
+            deg += 15 * Math.exp(-((Math.abs(da) / 0.2) ** 1.5)) * (0.92 + 0.12 * noise(a * 30, 3)) + 7 * Math.exp(-((Math.abs(da - 0.4) / 0.14) ** 1.6));
+          }
+        }
         const top = far * Math.tan((deg * Math.PI) / 180);
         pos.push(ca * far, top, HOME[1] + sa * far, ca * far, -30, HOME[1] + sa * far);
         for (let k = 0; k < 2; k++) { col.push(pig.r, pig.g, pig.b); dat.push(a, k, top, wood + (peak ? 10 : 0)); }
@@ -794,10 +820,11 @@ export async function createWorld({ air, scene, say, turn }) {
     g.setAttribute('dat', new THREE.Float32BufferAttribute(dat, 4));
     g.setIndex(index);
     const ranges = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, vertexColors: true, uniforms: Object.fromEntries(Object.keys(U).map((k) => [k, U[k]])),
+      side: THREE.BackSide, vertexColors: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+      uniforms: { ...Object.fromEntries(Object.keys(U).map((k) => [k, U[k]])), uSoft: { value: florence ? 1 : 0 } },
       vertexShader: /* glsl */ `attribute vec4 dat; varying vec3 vCol; varying vec4 vDat; varying vec3 vWorld; void main() { vCol = color; vDat = dat; vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: AIR + /* glsl */ `
-        varying vec3 vCol; varying vec4 vDat; varying vec3 vWorld;
+        varying vec3 vCol; varying vec4 vDat; varying vec3 vWorld; uniform float uSoft;
         void main() {
           float a = vDat.x, top = vDat.z, down = (top - vWorld.y) / max(top, 1.0), wood = mod(vDat.w, 10.0), peak = step(5.0, vDat.w);
           // painted in planes: spurs that catch the sun on one side and are blue on the other
@@ -805,13 +832,27 @@ export async function createWorld({ air, scene, say, turn }) {
           vec3 col = vCol * mix(0.62, 1.2, plane);
           // woods on the nearer ones: darker, in drifts along the crest and down the folds
           col = mix(col, vCol * 0.5, wood * smoothstep(0.4, 0.6, aNoise(vec2(a * 120.0, down * 14.0))) * 0.6);
-          // snow on the mountain, lying further down in the gullies
-          float snow = peak * (1.0 - smoothstep(0.2, 0.34, down + (spur - 0.5) * 0.22)) * step(520.0, top);
+          // snow on the mountain, lying further down in the gullies (a wider cap on Florence's Fuji-like peak)
+          float snowLine = mix(0.2, 0.16, uSoft), snowEdge = mix(0.34, 0.42, uSoft);
+          float snow = peak * (1.0 - smoothstep(snowLine, snowEdge, down + (spur - 0.5) * 0.22)) * step(mix(520.0, 200.0, uSoft), top);
           col = mix(col, mix(vec3(0.62, 0.74, 1.0), vec3(1.25, 1.2, 1.15), plane), snow);
-          gl_FragColor = vec4(air(col * (uSunCol * 0.75 + uSkyCol * 0.6), vWorld), 1.0);
+          vec3 lit = col * (uSunCol * 0.75 + uSkyCol * 0.6);
+          // (Florence: a milder haze, so the ranges stay visible as blue silhouettes instead of vanishing into the air)
+          if (uSoft > 0.5) {
+            vec3 v = vWorld - cameraPosition; float d = length(v);
+            float f = (1.0 - exp(-d * 0.00155)) * 0.72;
+            vec3 haze = mix(uHaze, uHazeSun, pow(max(dot(v / max(d, 1e-3), uSun), 0.0), 3.0) * 0.6);
+            gl_FragColor = vec4(mix(lit, haze, f), 1.0);
+          } else {
+            gl_FragColor = vec4(air(lit, vWorld), 1.0);
+          }
         }`,
     }));
     ranges.frustumCulled = false;
+    ranges.castShadow = false;
+    ranges.receiveShadow = false;
+    ranges.matrixAutoUpdate = false;
+    ranges.updateMatrix();
     group.add(ranges);
   }
 
