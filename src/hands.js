@@ -212,6 +212,11 @@ export function createHands({ spells, cleave, reset, clean = false, sim = false,
     }
     if (S.mode === 'aim' && phase !== 'aim' && phase !== 'idle') S.mode = 'idle';
     if (S.mode === 'aim' && phase === 'idle' && now - S.aimAt > 600) S.mode = 'idle'; // (put away by the mouse, or never taken)
+    // A short stroke returns Cleave to aim, even though the hand stopped drawing.
+    // Rejoin the existing aim on a fresh pinch instead of requiring an idle spell.
+    if (S.mode === 'idle' && phase === 'aim' && S.pinch && near && now > S.coolUntil) {
+      S.mode = 'aim'; S.aimAt = now - CFG.aimSettleMs - 1;
+    }
     if (S.mode === 'aim' && phase === 'aim') {
       queue.push({ do: 'point', at: toScreen(S.brush) });
       const settled = now - S.aimAt > CFG.aimSettleMs, goNow = S.pinchGo && now - S.aimAt > 80;
