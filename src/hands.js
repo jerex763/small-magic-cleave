@@ -32,8 +32,9 @@ const CFG = {
   // (the dashed box is most of the camera: about 90% across, and down to the lower part of the frame. cy is set so
   // the mapping's middle — and so the cursor's height, with yoff 0.3 — stays where it was when region was 0.36)
   region: 0.45, gain: 1, yoff: 0.3, xoff: 0, cx: 0.5, cy: 0.527,
-  // an open hand in the outer TURNZONE of the camera region (each side) turns the view; speed is at the rim, in rad/s
-  turnZone: 0.2, turnSpeed: 1.1,
+  // view turning is off unless &turn (Florence, 2 Dec: the edge gesture was not working well). With &turn, an open
+  // hand in the outer TURNZONE of the camera box turns the view; speed is at the rim, in rad/s
+  turnZone: 0, turnSpeed: 1.1,
   swipe: false,
 };
 {
@@ -44,6 +45,10 @@ const CFG = {
   for (const k of ['yoff', 'xoff', 'gain', 'cx', 'cy', 'region', 'pinchon', 'pinchoff', 'turnzone', 'turnspeed']) {
     if (q.has(k) && Number.isFinite(Number(q.get(k)))) CFG[alias[k] ?? k] = Number(q.get(k));
   }
+  // only an explicit &turn enables it; a leftover &turnzone= in the address is not enough
+  const turnOn = q.has('turn') && !['0', 'false', 'off', 'no'].includes((q.get('turn') || '1').toLowerCase());
+  if (turnOn) { if (!q.has('turnzone')) CFG.turnZone = 0.2; }
+  else CFG.turnZone = 0;
 }
 const FIST = [[8, 6], [12, 10], [16, 14], [20, 18]];
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]];

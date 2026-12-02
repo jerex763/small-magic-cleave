@@ -196,7 +196,7 @@ const hands = handsOn ? createHands({ spells, cleave, reset: () => resetMeadow()
 // (the rigged hand, hand3d.js; &oldhand: the one made of plain shapes, arm.js; &staff: the staff, as without ?hands)
 const arm = handsOn && !q.has('staff') ? (q.has('oldhand') ? createArm({ staff }) : createHand3d({ staff })) : null;
 if (arm) staff.rig.visible = false;
-if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = (q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move, or pinch to start the cut &middot; a fist held a second: built again') + '<br>An open hand at the camera\'s edge looks around &middot; WASD move, Space jump, V changes the view (all still work while you aim or cut) &middot; the mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
+if (handsOn && !clean) { const h = document.getElementById('hint'); if (h) h.innerHTML = (q.has('swipe') ? 'Hands: raise an open palm and hold it still: time stops &middot; then pinch and move, or swipe fast: the cut &middot; a fist held a second: built again' : 'Hands: raise an open palm and hold it still: time stops &middot; then pinch thumb and index and move, or pinch to start the cut &middot; a fist held a second: built again') + '<br>WASD move, Space jump, V changes the view (all still work while you aim or cut) &middot; the mouse works as well &middot; C hides or shows the camera &middot; H hides this'; }
 spellsBar.select(spells?.selected ?? 0);
 // Where Florence's cut is seen from: off the cottage's front corner, a little above it. Further off in a tall window.
 const COTTAGE = [-10, 30];
@@ -338,8 +338,8 @@ function tick(dt) {
   // (while the Cleave is drawn the look moves its brush, and the view holds still)
   // (and while its brush is out he stands where he is; the right button, or a pad's left trigger, puts it away)
   hands?.update(dt);
-  // (an open hand in the camera's edge bands turns the view, as a mouse look; not while aiming or cutting)
-  if (handsOn && hands?.state.turn) {
+  // (view turning from the hand is off unless &turn)
+  if (handsOn && (hands?.cfg.turnZone ?? 0) > 0 && hands?.state.turn) {
     const sp = (hands.cfg.turnSpeed ?? 1.1) * dt;
     inp.look.x += hands.state.turn.x * sp;
     inp.look.y += hands.state.turn.y * sp * 0.4;

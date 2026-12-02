@@ -1,5 +1,5 @@
-// Florence: view-turn, and that the Cleave still starts from an off-centre palm, a pinch alone,
-// after a turn, and after a fist rebuild. &turnzone=0 must switch turning off.
+// Florence: gesture view-turn is off by default (only &turn enables it). The Cleave still starts
+// from an off-centre palm, a pinch alone, after a hand at the edge, and after a fist rebuild.
 //   node tools/florence-turn-check.mjs [--gpu]     (unset SMC_URL for local dist at 5550)
 import { chromium } from 'playwright-core';
 const gpu = process.argv.includes('--gpu');
@@ -128,14 +128,15 @@ async function withPage(url, fn) {
     const tilted = { ...snap(), pinch: lab.hands.state.pinch, ratio: +lab.hands.state.ratio.toFixed(3), want: +lab.hands.state.wantTurn.x.toFixed(3) };
     return { dCentre, dRight, dLeft, dPinch, centre, right, left, pinchedEdge, offAim, offCut, cuts0, broken0, pinchOnly, cuts1, afterTurn, afterTurnCut, rebuilt, afterRebuild, tilted };
   `);
-  check(Math.abs(res.dCentre) < 0.03 && Math.abs(res.centre.want) < 0.05, 'open hand at the centre does not turn', JSON.stringify({ dYaw: res.dCentre, ...res.centre }));
-  check(res.dRight < -0.15 && res.right.want > 0.4 && res.right.palm, 'open hand at the right edge turns the view right', JSON.stringify({ dYaw: res.dRight, ...res.right }));
-  check(res.dLeft > 0.15 && res.left.want < -0.4 && res.left.palm, 'open hand at the left edge turns the view left', JSON.stringify({ dYaw: res.dLeft, ...res.left }));
-  check(Math.abs(res.dPinch) < 0.05 && res.pinchedEdge.pinch && Math.abs(res.pinchedEdge.want) < 0.05, 'pinch at the right edge does not turn', JSON.stringify({ dYaw: res.dPinch, ...res.pinchedEdge }));
-  check(res.offAim.aims > 0 && (res.offAim.phase === 'aim' || res.offAim.mode === 'aim' || res.offCut.cuts > res.cuts0), 'open palm in a turn band still starts aim', JSON.stringify(res.offAim));
+  check(res.centre.zone === 0 && res.centre.region > 0.4, 'view turning is off by default, camera box stays large', JSON.stringify({ zone: res.centre.zone, region: res.centre.region }));
+  check(Math.abs(res.dCentre) < 0.03 && Math.abs(res.centre.want) < 0.02 && Math.abs(res.centre.turn) < 0.02, 'open hand at the centre does not turn', JSON.stringify({ dYaw: res.dCentre, ...res.centre }));
+  check(Math.abs(res.dRight) < 0.03 && Math.abs(res.right.want) < 0.02 && Math.abs(res.right.turn) < 0.02, 'open hand at the right edge does not turn the view', JSON.stringify({ dYaw: res.dRight, ...res.right }));
+  check(Math.abs(res.dLeft) < 0.03 && Math.abs(res.left.want) < 0.02 && Math.abs(res.left.turn) < 0.02, 'open hand at the left edge does not turn the view', JSON.stringify({ dYaw: res.dLeft, ...res.left }));
+  check(Math.abs(res.dPinch) < 0.03 && res.pinchedEdge.pinch && Math.abs(res.pinchedEdge.want) < 0.02, 'pinch at the right edge does not turn', JSON.stringify({ dYaw: res.dPinch, ...res.pinchedEdge }));
+  check(res.offAim.aims > 0 && (res.offAim.phase === 'aim' || res.offAim.mode === 'aim' || res.offCut.cuts > res.cuts0), 'open palm off-centre still starts aim', JSON.stringify(res.offAim));
   check(res.offCut.cuts > res.cuts0 && (res.offCut.broken > res.broken0 || res.offCut.phase === 'strike' || res.offCut.phase === 'idle'), 'off-centre palm then pinch-draw cuts the house', JSON.stringify({ cuts: res.offCut.cuts, broken: res.offCut.broken, phase: res.offCut.phase }));
   check(res.pinchOnly.cuts > res.cuts1 && (res.pinchOnly.broken > 0 || res.pinchOnly.phase === 'strike' || res.pinchOnly.phase === 'idle'), 'a pinch alone, with no palm-aim first, starts a cut', JSON.stringify(res.pinchOnly));
-  check(res.afterTurnCut.cuts > res.afterTurn.cuts, 'after turning at the edge, a pinch-draw still cuts', JSON.stringify({ afterTurn: res.afterTurn, cut: res.afterTurnCut }));
+  check(res.afterTurnCut.cuts > res.afterTurn.cuts, 'after a hand at the edge, a pinch-draw still cuts', JSON.stringify({ afterTurn: res.afterTurn, cut: res.afterTurnCut }));
   check(res.rebuilt.resets === 1 || res.rebuilt.mode === 'idle', 'fist rebuilds', JSON.stringify(res.rebuilt));
   check(res.afterRebuild.cuts > res.rebuilt.cuts, 'after a fist rebuild, the cut works again', JSON.stringify({ rebuilt: res.rebuilt, again: res.afterRebuild }));
   check(res.tilted.pinch && res.tilted.ratio < 0.22, 'a foreshortened pinch (wrist close to the knuckles) is still a pinch', JSON.stringify(res.tilted));
@@ -143,24 +144,29 @@ async function withPage(url, fn) {
   check(said.length === 0, 'no page errors', [...new Set(said)].slice(0, 3).join(' ; '));
 }
 
-// ---- 2. &turnzone=0 cleanly disables turning, and aim/cut still work at the edge ----
+// ---- 2. a leftover &turnzone= does not enable turning; only an explicit &turn does ----
 {
-  const { res, said } = await withPage(base + '?cleave&capture&nopad&nomusic&hands=sim&turnzone=0', `
+  const { res, said } = await withPage(base + '?cleave&capture&nopad&nomusic&hands=sim&turnzone=0.2', `
     const yaw0 = lab.walker.yaw;
     feed('palm', 0.93, 0.5, 30);
     const edge = snap();
     const dYaw = lab.walker.yaw - yaw0;
-    const cuts0 = lab.hands.state.cuts;
-    feed('palm', 0.90, 0.55, 18);
-    stroke(0.88, 0.55, 0.40, 0.60, 24);
-    feed('palm', 0.40, 0.60, 12);
-    const cut = snap();
-    return { zone: lab.hands.cfg.turnZone, dYaw, edge, cuts0, cut };
+    return { zone: lab.hands.cfg.turnZone, dYaw, edge };
   `);
-  check(res.zone === 0, '&turnzone=0 is applied', String(res.zone));
-  check(Math.abs(res.dYaw) < 0.03 && Math.abs(res.edge.want) < 0.02 && Math.abs(res.edge.turn) < 0.02, '&turnzone=0: an open hand at the edge does not turn', JSON.stringify({ dYaw: res.dYaw, ...res.edge }));
-  check(res.cut.cuts > res.cuts0, '&turnzone=0: a cut at the edge still works', JSON.stringify(res.cut));
-  check(said.length === 0, 'no page errors (&turnzone=0)', [...new Set(said)].slice(0, 3).join(' ; '));
+  check(res.zone === 0, '&turnzone= without &turn does not enable turning', String(res.zone));
+  check(Math.abs(res.dYaw) < 0.03 && Math.abs(res.edge.want) < 0.02 && Math.abs(res.edge.turn) < 0.02, '&turnzone= alone: an open hand at the edge does not turn', JSON.stringify({ dYaw: res.dYaw, ...res.edge }));
+  check(said.length === 0, 'no page errors (&turnzone= alone)', [...new Set(said)].slice(0, 3).join(' ; '));
+}
+{
+  const { res, said } = await withPage(base + '?cleave&capture&nopad&nomusic&hands=sim&turn', `
+    const yaw0 = lab.walker.yaw;
+    feed('palm', 0.93, 0.5, 30);
+    const right = snap(); const dRight = lab.walker.yaw - yaw0;
+    return { zone: lab.hands.cfg.turnZone, dRight, right };
+  `);
+  check(res.zone === 0.2, '&turn enables view turning', String(res.zone));
+  check(res.dRight < -0.15 && res.right.want > 0.4 && res.right.palm, '&turn: an open hand at the right edge turns the view right', JSON.stringify({ dYaw: res.dRight, ...res.right }));
+  check(said.length === 0, 'no page errors (&turn)', [...new Set(said)].slice(0, 3).join(' ; '));
 }
 
 if (bad) { console.log(`${bad} FAILED`); process.exit(1); }

@@ -70,7 +70,6 @@ asks (fine on 127.0.0.1). Code: `src/hands.js` (gestures, preview), `src/hand3d.
 | Then pinch thumb and index and move, or pinch without a palm-aim first | Draws the cut where the pinch goes; open the pinch (about 0.25 s) to strike |
 | Fast swipe (`&swipe` only) | Draws the cut along the swipe; off by default |
 | Fist held about 1 s | Rebuilds the house, as R (you stay where you are) |
-| Open hand at the left or right edge of the camera box | Turns the view that way; faster the nearer the rim. A little of the same at the top and bottom. Does not turn while you pinch or draw. Aim still works in the bands. `&turnzone=0` switches it off. |
 
 The hand in the game copies the tracked one: each finger bends as yours does, a pinch closes its thumb and index
 together, a fist closes it, and while drawing it leans after the stroke. The light of the spell comes from its index
@@ -83,8 +82,7 @@ and `--fake-camera` (Chrome's fake webcam: camera and model load).
 | --- | --- |
 | `&yoff=0.3` | moves the hand's point down the screen, in halves of its height (default 0.3; 0 is the old mapping, negative moves it up) |
 | `&xoff=0.1` | moves the point right (default 0; negative moves it left). A hand in the middle of the camera is the middle of the screen |
-| `&turnzone=0.2` | how much of the camera box, on each side, turns the view (an open hand). `&turnzone=0` switches turning off |
-| `&turnspeed=1.1` | how fast the view turns at the rim, in radians a second |
+| `&turn` | opt in to view turning: an open hand in the outer fifth of the camera box yaws the view (off by default). `&turnzone=` and `&turnspeed=` only apply with `&turn` |
 | `&gain=1.2` | more reach for the same movement of the hand (default 1) |
 | `&cx=0.5`, `&cy=0.5` | the place in the camera's view that is the middle of the screen (0 left/top, 1 right/bottom) |
 | `&pinchon=0.22`, `&pinchoff=0.38` | how close thumb and index must be, as a fraction of a tilt-stable palm width, to start and to let go of a pinch |
