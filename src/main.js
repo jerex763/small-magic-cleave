@@ -55,6 +55,7 @@ if (dev) document.body.classList.add('dev');
 // Florence's cut (?cleave): the sandbox, the cottage alone, the Cleave in hand, stood where the cottage is seen well.
 // ?clean takes every word and mark off the screen, for filming. A tall window (9:16) is framed to the cottage too.
 const florence = q.has('cleave'), clean = q.has('clean');
+const directMouseCut = florence && !q.has('allspells') && !q.has('mouselock') && !QUALITY.rec;
 if (clean) document.body.classList.add('shot', 'clean');
 if (florence && !clean) { const c = document.getElementById('credit'); if (c) c.hidden = false; }
 // (only the Cleave is in hand: the other medallions are not shown, and the hint does not offer them)
@@ -104,7 +105,8 @@ renderer.shadowMap.enabled = QUALITY.shadows !== 'off';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // (Florence's cut: drawn every QUALITY.shadowEvery frames, not at every one; &rec: once or off, see quality.js)
 renderer.shadowMap.autoUpdate = false;
-let shadowTick = 0, shadowOnce = false;
+let shadowTick = 0, shadowOnce = false, relaxShadowsUntil = 0;
+const relaxCleaveShadows = florence && !capture && !QUALITY.rec && !q.has('shadowevery');
 if (QUALITY.rec) document.body.classList.add('rec');
 document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
@@ -174,7 +176,7 @@ lap('ruin');
 const flames = createFlames(air);
 scene.add(flames.mesh);
 const fire = createFire({ world, air, fx, flames });
-const spellsBar = spellBar(document.getElementById('spells'), SPELLS);
+const spellsBar = spellBar(document.getElementById('spells'), SPELLS, 'ui/', florence ? { cleave: 'cleave-crimson.png' } : undefined);
 const beam = createBeam(air);
 scene.add(beam.mesh);
 // (the ground is dug where there are no duels: in one, both would have to see the same holes)
@@ -280,7 +282,10 @@ function resetMeadow() {
   fire.reset();
   world.state.data.set(state0); world.state.touch();
   world.trees.forEach((t, i) => { if (!t || !woods0[i]) return; t.burnt = woods0[i][0]; t.frost = woods0[i][1]; t.burning = 0; t.warm = 0; t.shake = 0; world.treeChanged(t); });
-  if (florence) clearHouse(walker.feet);
+  if (florence) {
+    clearHouse(walker.feet);
+    shadowOnce = false; shadowTick = 0; relaxShadowsUntil = 0;
+  }
 }
 // (Florence, 2 Dec: the sandbox dash and sprint are gone. The hop object is left only so a leftover t decays cleanly.)
 const hop = { t: 0, way: [0, 0], up: 0, far: 0, wait: 0, since: 9 }, HOP_COLOUR = [0.75, 0.95, 1];
@@ -338,7 +343,7 @@ function tick(dt) {
   if (resetTip && !resetTip.hidden) resetTip.style.setProperty('--g', inp.resetHold ?? 0);
   // (while the Cleave is drawn the look moves its brush, and the view holds still)
   // (and while its brush is out he stands where he is; the right button, or a pad's left trigger, puts it away)
-  hands?.update(dt);
+  if (!cleave?.pointerActive) hands?.update(dt);
   // (view turning from the hand is off unless &turn)
   if (handsOn && (hands?.cfg.turnZone ?? 0) > 0 && hands?.state.turn) {
     const sp = (hands.cfg.turnSpeed ?? 1.1) * dt;
@@ -431,7 +436,17 @@ function tick(dt) {
   if (QUALITY.shadows === 'off') renderer.shadowMap.enabled = false;
   else if (QUALITY.shadows === 'static') {
     if (!shadowOnce) { renderer.shadowMap.enabled = true; renderer.shadowMap.needsUpdate = true; shadowOnce = true; }
-  } else if (capture || shadowTick++ % Math.max(1, QUALITY.shadowEvery) === 0) { renderer.shadowMap.enabled = true; renderer.shadowMap.needsUpdate = true; }
+  } else {
+    // Keep live shadows, but skip one extra redraw during the cut and early collapse.
+    const now = performance.now();
+    if (relaxCleaveShadows && cleave?.phase === 'strike') relaxShadowsUntil = now + 1600;
+    const every = Math.max(1, QUALITY.shadowEvery) + (now < relaxShadowsUntil ? 1 : 0);
+    if (capture || shadowTick <= 0) {
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.needsUpdate = true;
+      shadowTick = every - 1;
+    } else shadowTick = Math.min(shadowTick - 1, every - 2);
+  }
   post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 ? null : staff, SUN);
 }
 
@@ -530,6 +545,11 @@ if (!capture) {
   let padKind = 'xbox';
   const kind = () => (SET.pad === 'ps' || SET.pad === 'xbox' ? SET.pad : padKind);
   const G = (b) => glyph(kind(), b), dot = ' &middot; ';
+  if (directMouseCut) {
+    hint.innerHTML = 'Mouse: hold left button and drag across the house, then release to cut &middot; right-drag to look around'
+      + (handsOn ? '<br>Hands: pinch and move to cut &middot; hold a fist to rebuild &middot; C toggles camera' : '')
+      + '<br>WASD move &middot; Space jumps &middot; R resets &middot; H hides this';
+  }
   const keysTold = hint.innerHTML;
   const padTold = () => (duel
     ? `${G('ls')} moves${dot}${G('rs')} aims${dot}${G('south')} jumps, again in the air${dot}${G('r2')} dashes, upward with ${G('south')}<br>${G('r1')} tapped is lightning, held is fire${dot}${G('l2')} wards${dot}${G('west')} raises a wall${dot}${G('north')} sets an explosion${dot}hold ${G('l1')} for frost<br>${G('r3')} changes the view${dot}${G('start')} pauses`
@@ -580,7 +600,7 @@ if (!capture) {
     input.hush = true;
     begun = true; byPad = pad;
     title.classList.add('gone'); setTimeout(() => { if (begun) title.hidden = true; }, 1400);
-    if (!pad && !testing) dom.requestPointerLock?.()?.catch?.(() => {});
+    if (!pad && !testing && !directMouseCut) dom.requestPointerLock?.()?.catch?.(() => {});
     setTimeout(() => hint.classList.add('faded'), 12000);
     run();
   };
@@ -591,7 +611,7 @@ if (!capture) {
   const WHY = { left: 'Your rival left', lost: 'The connection was lost', room_full: 'That duel is full', room_not_found: 'That duel is over', room_needs_update: 'Reload the page to play' };
   let copied = null;
   // (in a game with the mouse let go and no menu up, they are told how to take it up again)
-  const told = () => { if (grab) grab.hidden = !(begun && !paused && !locked && !menu?.shown && !testing && device !== 'pad'); };
+  const told = () => { if (grab) grab.hidden = !(begun && !paused && !locked && !menu?.shown && !testing && !directMouseCut && device !== 'pad'); };
   // (what is kept from one visit to the next)
   const SET = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto' };
   const MENUS = [['paper', 'paper'], ['clicks', 'soft clicks'], ['balafon', 'a balafon'], ['off', 'none']];
@@ -778,7 +798,31 @@ if (!capture) {
     // (which rules: against the game's own rival, anyone's keys; against a player, the room's maker's)
     if (dev && duel && KEYS[e.code] && !e.repeat && (!net.playing || net.state.maker)) pickRules(KEYS[e.code]);
   });
-  addEventListener('mousedown', () => { useDevice('keys'); if (!begun) { if (!titleOn) start(false); } else if (paused) { if (!menu) { dom.requestPointerLock?.()?.catch?.(() => {}); setPaused(false); } } else if (!locked && !menu?.shown && !testing) dom.requestPointerLock?.()?.catch?.(() => {}); });
+  addEventListener('mousedown', () => { useDevice('keys'); if (!begun) { if (!titleOn) start(false); } else if (paused) { if (!menu) { if (!directMouseCut) dom.requestPointerLock?.()?.catch?.(() => {}); setPaused(false); } } else if (!locked && !menu?.shown && !testing && !directMouseCut) dom.requestPointerLock?.()?.catch?.(() => {}); });
+  if (directMouseCut) {
+    input.lockable = false;
+    let mousePointer = null;
+    const point = (e) => {
+      const r = dom.getBoundingClientRect();
+      return [(e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1];
+    };
+    const finish = (e, cut) => {
+      if (e.pointerId !== mousePointer) return;
+      mousePointer = null;
+      if (cut && !paused && !menu?.shown) spells.endMouseCut(...point(e));
+      else if (cleave.pointerActive) cleave.cancel();
+      if (dom.hasPointerCapture(e.pointerId)) dom.releasePointerCapture(e.pointerId);
+    };
+    dom.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || mousePointer !== null || !begun || paused || menu?.shown) return;
+      if (spells.beginMouseCut(...point(e))) { dom.setPointerCapture(e.pointerId); mousePointer = e.pointerId; }
+    });
+    dom.addEventListener('pointermove', (e) => { if (e.pointerId === mousePointer) cleave.movePointer(...point(e)); });
+    dom.addEventListener('pointerup', (e) => { if (e.button === 0) finish(e, true); });
+    dom.addEventListener('pointercancel', (e) => finish(e, false));
+    dom.addEventListener('lostpointercapture', (e) => finish(e, false));
+    addEventListener('blur', () => { if (mousePointer !== null) finish({ pointerId: mousePointer }, false); });
+  }
   // A pad, looked at every frame, even while the game is stopped: any of its buttons says it is what is in hand; in a
   // menu its d-pad or left stick moves, its bottom button chooses and its right one goes back; and Start stops the
   // game and starts it again (against another player, lays the menu over the fight and takes it off).
@@ -827,7 +871,7 @@ if (!capture) {
   if (titleOn) { title.classList.add('gone'); setTimeout(() => { title.hidden = true; }, 1400); toTitle('main'); }
   if (testing) start(false);
   // (?hands: no title to click through; the first click or key still wakes the sound, as a browser asks)
-  if (handsOn && !capture) start(false);
+  if ((handsOn || directMouseCut) && !capture) start(false);
   // (Patch's test holds the walking keys for a few seconds, several times over, and looks for the picture moving each
   // time: so once they have been let go a while, the duel is begun again, and he walks from his own end each time and
   // not into the ring's edge.)

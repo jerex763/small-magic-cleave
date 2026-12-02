@@ -609,6 +609,16 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   };
 
 
+  // Record-mode culling only immobilizes debris after it actually reaches the ground.
+  // Physics coordinates are z-up; use the rotated box's vertical half-extent.
+  function recordingDebrisLanded(body, size) {
+    const [x, y, z] = body.position, [qx, qy, qz, qw] = body.rotation;
+    const extent = 0.5 * (Math.abs(2 * (qx * qz - qw * qy)) * size[0]
+      + Math.abs(2 * (qy * qz + qw * qx)) * size[1]
+      + Math.abs(1 - 2 * (qx * qx + qy * qy)) * size[2]);
+    return z - extent <= meadow.ground(x, -y) + 0.025;
+  }
+
   function settleDebris(dt) {
     if (cutAgo <= 0 || renewing) return;
     cutAgo += dt;
@@ -625,6 +635,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       if (away < 0.25) continue;
       const vel = body.velocity, speed = vel ? Math.hypot(vel[0], vel[1], vel[2]) : 1;
       const small = vol < QUALITY.debrisSmallVol || big < QUALITY.debrisSmallBig, tiny = vol < QUALITY.debrisTinyVol || big < QUALITY.debrisTinyBig;
+      if (QUALITY.rec && (small || tiny) && (speed >= 0.35 || !recordingDebrisLanded(body, sz))) continue;
       if (tiny && cutAgo > QUALITY.debrisHideAfter && speed < 1.5) {
         hidden[k] = 1; body.setFixed(true); shadowOf[k] = 0; shadowDirty = true; n++;
       } else if (small && (cutAgo > QUALITY.debrisFreezeAfter || (speed < 0.35 && cutAgo > QUALITY.debrisHideAfter * 0.7))) {
@@ -662,7 +673,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       // out at every frame for as long as the ruin stood, the stutter after a cut. Now a frame that moves only wakes
       // it when moving frames are more than a sixth of the last second and a half; lone pops are let be.)
       if (dt > 0) { restless[restAt++ % restless.length] = stir > 1.5e-3 ? 1 : 0; }
-      if (dt > 0) { let busy = 0; for (let r = 0; r < restless.length; r++) busy += restless[r]; const moving = stir > 1.5e-3; if (cap.some(Boolean)) wake(); else if (moving && busy > restless.length / 6) { quiet = 0; asleep = false; } else if (!moving && (quiet += dt) > QUALITY.sleepAfter && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
+      if (dt > 0) { let busy = 0; for (let r = 0; r < restless.length; r++) busy += restless[r]; const moving = stir > 1.5e-3; if (cap.some(Boolean)) wake(); else if ((moving && busy > restless.length / 6) || (QUALITY.rec && stir > 0.02)) { quiet = 0; asleep = false; } else if (!moving && (quiet += dt) > QUALITY.sleepAfter && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
     },
     /** Whether the physics is resting (nothing has moved for a while), and how far the piece that moved most went last frame. */
     get asleep() { return asleep; },

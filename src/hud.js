@@ -49,7 +49,7 @@ const EMBLEMS = {
 const el = (tag, at, to) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); to?.appendChild(e); return e; };
 
 /** Fills `box` with the spells. Gives back `select(i)` and `charge(v)` (how far the spell in hand is gathered, 0 to 1). */
-export function spellBar(box, spells, art = 'ui/') {
+export function spellBar(box, spells, art = 'ui/', icons = {}) {
   if (!box) return { select() {}, charge() {} };
   box.innerHTML = '';
   const row = document.createElement('div'); row.className = 'row'; box.appendChild(row);
@@ -72,7 +72,7 @@ export function spellBar(box, spells, art = 'ui/') {
     img.alt = ''; img.draggable = false; img.decoding = 'async';
     img.addEventListener('load', () => it.classList.add('painted'));
     img.addEventListener('error', () => img.remove());
-    img.src = `${art}${i + 1}.webp`;
+    img.src = art + (icons[s.key] ?? `${i + 1}.webp`);
     it.appendChild(img);
     const key = document.createElement('i'); key.textContent = i + 1; it.appendChild(key);
     row.appendChild(it);

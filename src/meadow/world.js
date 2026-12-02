@@ -853,7 +853,8 @@ export async function createWorld({ air, scene, say, turn, florence = false }) {
     ranges.receiveShadow = false;
     ranges.matrixAutoUpdate = false;
     ranges.updateMatrix();
-    group.add(ranges);
+    // Distant ridge silhouettes are hidden in Cleave; the foreground and wooded terrain stay.
+    if (!florence) group.add(ranges);
   }
 
   group.add(solids.build(), dabs.build());

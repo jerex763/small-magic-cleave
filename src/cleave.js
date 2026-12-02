@@ -110,6 +110,7 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
 
   // ---- state ----
   const d0 = V(), d1 = V(), eye = V(), n = V(), e1 = V(), e2 = V(), tmp = V(), tmp2 = V(), side = V(), q = new THREE.Quaternion();
+  let pointerActive = false;
   let phase = 'idle', t = 0, theta = 0, drawn = 0, seam = 0, rings = -1, cutDone = false, lastDown = false, seed = 0, drawT = 0, since = -1, shake = 0;
   // what the finishing pass is told: the line on the screen (two ends, 0 to 1), which beat of the instant and how far
   // into it, the ring round the view as it is let go, the colours parting, and the rings going out from the line
@@ -314,6 +315,29 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
     /** How far the staff's light is gathered (0 to 1), for the bar and the staff. */
     get charge() { return phase === 'draw' ? Math.min(1, Math.abs(theta) / 0.8) : phase === 'aim' ? 0.06 : 0; },
     post, stats,
+    get pointerActive() { return pointerActive; },
+    beginPointer(x, y) {
+      if (phase !== 'idle' && phase !== 'aim') return false;
+      if (phase === 'idle') { api.hold(false, camera.position); api.hold(true, camera.position); }
+      api.hold(false, camera.position);
+      api.point(x, y);
+      api.hold(true, camera.position);
+      pointerActive = true;
+      return true;
+    },
+    movePointer(x, y) {
+      if (!pointerActive) return;
+      api.point(x, y);
+      api.hold(true, camera.position);
+    },
+    endPointer(x, y) {
+      if (!pointerActive) return false;
+      api.movePointer(x, y);
+      pointerActive = false;
+      api.hold(false, camera.position);
+      if (phase === 'aim') { api.cancel(); lastDown = false; }
+      return phase === 'strike';
+    },
     /** The button: held, it draws; let go, it cuts (if enough was drawn). */
     hold(down, eyeAt, dir) {
       if (phase === 'strike') { lastDown = down; return; }
@@ -341,7 +365,7 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
     /** Nothing of it is left: the point put away, the seam on what was cut gone out, its rings gone. */
     clear() { api.cancel(); seam = 0; ringAge = -1; haze = 0; wind.on = false; wind.P = 0; wind.bent.length = 0; quake = 0; gasp = 0; kicks.length = 0; U.uCutGlow.value.x = 0; },
     /** Something else is taken in hand while it is being drawn: nothing comes of it. */
-    cancel() { if (phase === 'draw' || phase === 'aim') { phase = 'idle'; stroke.visible = false; lastDown = true; heard?.('cleave', { what: 'cancel' }); } },
+    cancel() { pointerActive = false; if (phase === 'draw' || phase === 'aim') { phase = 'idle'; stroke.visible = false; lastDown = true; heard?.('cleave', { what: 'cancel' }); } },
     update(dt) {
       // the seam and the rings run on after the instant, in the world's time
       if (seam > 0) { seam = Math.max(0, seam - dt); const s = Math.min(1, seam / SEAM_OUT); U.uCutGlow.value.set(s * s * (3 - 2 * s) * 1.3, SEAM_W * (1 + 0.6 * (1 - s)), 0, 0); }

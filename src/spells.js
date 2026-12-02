@@ -104,6 +104,12 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
     get selected() { return selected; }, select,
     get cast() { return cast; }, set hear(fn) { heard = fn; },
     press() { down = true; }, release() { down = false; },
+    beginMouseCut(x, y) {
+      return SPELLS[selected].key === 'cleave' && !down && cooldown <= 0 && Boolean(cleave?.beginPointer(x, y));
+    },
+    endMouseCut(x, y) {
+      if (cleave?.endPointer(x, y)) { kick = 1.5; cooldown = 0.9; }
+    },
     get busy() { return bolts.length + gusts.length; },
     /** Whatever is being cast or is in the air comes to nothing (the world is being put back). */
     reset() { bolts.length = 0; gusts.length = 0; if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } cleave?.clear(); giant?.clear(); down = false; hold = 0; cooldown = 0.4; flash.power = 0; shock.power = 0; },
@@ -148,7 +154,7 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
       } else if (spell.key === 'cleave' && cleave) {
         // The Cleave: held, the staff draws its line across the view; let go, everything it crossed is cut (cleave.js)
         const was = cleave.phase;
-        cleave.hold(down && (cooldown <= 0 || cleave.phase !== 'idle'), camera.position, dir);
+        if (!cleave.pointerActive) cleave.hold(down && (cooldown <= 0 || cleave.phase !== 'idle'), camera.position, dir);
         if (cleave.phase === 'aim') { power = 1.1; circle = 0.25; }
         else if (cleave.phase === 'draw') {
           power = 1.1 + 0.8 * cleave.charge; circle = 0.3 + 0.7 * cleave.charge;
