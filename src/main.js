@@ -176,7 +176,8 @@ lap('ruin');
 const flames = createFlames(air);
 scene.add(flames.mesh);
 const fire = createFire({ world, air, fx, flames });
-const spellsBar = spellBar(document.getElementById('spells'), SPELLS, 'ui/', florence ? { cleave: 'cleave-crimson.png' } : undefined);
+const hudSpells = florence ? SPELLS.map((spell) => spell.key === 'cleave' ? { ...spell, name: '\u89e3' } : spell) : SPELLS;
+const spellsBar = spellBar(document.getElementById('spells'), hudSpells, 'ui/', florence ? { cleave: 'cleave-crimson.png' } : undefined);
 const beam = createBeam(air);
 scene.add(beam.mesh);
 // (the ground is dug where there are no duels: in one, both would have to see the same holes)
@@ -206,7 +207,7 @@ const COTTAGE = [-10, 30];
 function standForFilm() {
   if (!florence) return;
   const tall = innerHeight > innerWidth, [cx, cz] = COTTAGE;
-  const far = Number(q.get('far')) || (tall ? 14.5 : 13), turnTo = (Number(q.get('angle')) || 32) * Math.PI / 180;
+  const far = Number(q.get('far')) || (tall ? 31 : 28), turnTo = (Number(q.get('angle')) || 32) * Math.PI / 180;
   const x = cx + Math.sin(turnTo) * far, z = cz + Math.cos(turnTo) * far;
   walker.place(x, z, Math.atan2(cx - x, cz - z));
   const eyeY = world.ground(x, z) + 1.66, aimY = world.ground(cx, cz) + (tall ? 2.9 : 2.4);
